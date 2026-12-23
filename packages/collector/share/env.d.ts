@@ -4,3 +4,9 @@ declare module '*.module.css' {
   export default classes;
 }
 declare module '*.css';
+
+/** esbuild `base64` loader (scripts/build-card-renderer.mjs). */
+declare module '*.woff2' {
+  const base64: string;
+  export default base64;
+}

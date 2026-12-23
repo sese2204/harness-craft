@@ -22,6 +22,17 @@ npx harness-craft share --name <닉네임>
 
 회사 도구처럼 보이고 싶지 않은 이름은 `--hide` 로 뺀다. 예: `--hide 'acme-*' --hide internal-wiki`.
 
+### GitHub README 카드
+
+```bash
+npx harness-craft card --name <닉네임>
+# → ./harness-card.svg
+```
+
+움직이는 SVG 한 장이다. README 옆에 두고 `<img src="./harness-card.svg" alt="harness-craft card" width="840">` 를 넣는다.
+`--hide`·`--out`·`--no-usage`·`--no-plan` 은 위와 같다. 항목 이름은 넣지 않으며, `--names` 를 주면 장착한 MCP 이름만 적는다.
+구독 등급은 배경 그림으로 드러날 수 있다. 빼려면 `--no-plan` 을 준다.
+
 원본 데이터만 필요하면 `npx harness-craft` 로 `harness-profile.json` 을 만든다.
 
 ## 무엇을 읽고, 무엇을 담나
@@ -49,5 +60,5 @@ MCP 서버 주소는 공개 서비스로 알려진 곳만 남기고, 공유 파�
 
 ## 라이선스
 
-MIT. 공유 HTML 에 들어가는 폰트 NeoDunggeunmo 와 Press Start 2P 는 SIL Open Font License 1.1 이며,
+MIT. 공유 HTML 과 SVG 카드에 들어가는 폰트 NeoDunggeunmo 와 Press Start 2P 는 SIL Open Font License 1.1 이며,
 원문은 패키지의 `dist/licenses/` 에 있다. React 의 MIT 고지는 공유 HTML 안에 그대로 남는다.

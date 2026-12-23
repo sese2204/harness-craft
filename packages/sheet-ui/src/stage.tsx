@@ -10,6 +10,8 @@ const W = 322;
 const H = 394;
 const FLOOR = 322;
 
+type SceneProps = { flameClass?: string };
+
 type R = readonly [x: number, y: number, w: number, h: number];
 
 function rects(list: readonly R[], fill: string): ReactNode {
@@ -33,7 +35,7 @@ function Field() {
 }
 
 /** Pro / Plus / Go: castle wall with two towers flanking the hero, a gate behind it and torches on the towers. */
-function Gate() {
+function Gate({ flameClass }: SceneProps) {
   const wall = '#221d36';
   const mortar = '#302a48';
   const rows = Array.from({ length: 12 }, (_, i) => 154 + i * 14);
@@ -57,7 +59,7 @@ function Gate() {
       {rects([[89, 200, 144, FLOOR - 200], [97, 188, 128, 12], [113, 178, 96, 10], [137, 170, 48, 8]], '#0c0a14')}
       {rects(bars, '#29233d')}
       {rects([[84, 214, 6, 18], [232, 214, 6, 18]], '#5a3a20')}
-      <g className={styles.fxFlame}>
+      <g className={flameClass}>
         {rects([[82, 198, 10, 16], [230, 198, 10, 16]], '#d8641e')}
         {rects([[84, 202, 6, 10], [232, 202, 6, 10]], '#ffc23d')}
       </g>
@@ -112,10 +114,15 @@ function Throne() {
   );
 }
 
-const SCENES: Readonly<Record<StageKind, () => ReactNode>> = { field: Field, gate: Gate, guild: Guild, throne: Throne };
+const SCENES: Readonly<Record<StageKind, (props: SceneProps) => ReactNode>> = { field: Field, gate: Gate, guild: Guild, throne: Throne };
+
+/** The scene's shapes only, for callers that bring their own `<svg>` (the README card). */
+export function StageScene({ kind, flameClass }: { kind: StageKind } & SceneProps) {
+  const Scene = SCENES[kind];
+  return <Scene flameClass={flameClass} />;
+}
 
 export function StageBackdrop({ kind }: { kind: StageKind }) {
-  const Scene = SCENES[kind];
   return (
     <svg
       aria-hidden="true"
@@ -124,7 +131,7 @@ export function StageBackdrop({ kind }: { kind: StageKind }) {
       viewBox={`0 0 ${W} ${H}`}
       style={{ position: 'absolute', inset: 0, shapeRendering: 'crispEdges', pointerEvents: 'none' }}
     >
-      <Scene />
+      <StageScene kind={kind} flameClass={styles.fxFlame} />
     </svg>
   );
 }

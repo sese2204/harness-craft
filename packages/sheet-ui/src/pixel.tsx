@@ -22,7 +22,8 @@ export const ICONS: Readonly<Record<IconName, readonly string[]>> = {
   bolt: ['....OO..', '...OO...', '..OOOO..', '.OOOOOO.', '...OO...', '..OO....', '.OO.....', 'OO......'],
 };
 
-const HERO = ['..HHHH..', '.HHHHHH.', '.HSSSSH.', '.SKSSKS.', '.SSSSSS.', '..CCCC..', '.CCCCCC.', '.CSCCSC.', '..PPPP..', '..P..P..'];
+/** Party member sprite, 8×10 cells. */
+export const PARTY_ROWS = ['..HHHH..', '.HHHHHH.', '.HSSSSH.', '.SKSSKS.', '.SSSSSS.', '..CCCC..', '.CCCCCC.', '.CSCCSC.', '..PPPP..', '..P..P..'];
 
 interface PixelArtProps {
   rows: readonly string[];
@@ -62,6 +63,10 @@ interface SpriteProps {
   scale: number;
 }
 
+export function partyPalette({ hair, cloth, pants }: Pick<SpriteProps, 'hair' | 'cloth' | 'pants'>): Palette {
+  return { H: hair, S: '#f2c9a0', K: '#1a1626', C: cloth, P: pants };
+}
+
 export function PartySprite({ hair, cloth, pants, scale }: SpriteProps) {
-  return <PixelArt rows={HERO} scale={scale} pal={{ H: hair, S: '#f2c9a0', K: '#1a1626', C: cloth, P: pants }} />;
+  return <PixelArt rows={PARTY_ROWS} scale={scale} pal={partyPalette({ hair, cloth, pants })} />;
 }

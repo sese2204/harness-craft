@@ -29,7 +29,7 @@ export async function writeShareSheet(profile: HarnessProfile, request: ShareReq
   return { out: request.out, bytes: Buffer.byteLength(html), hidden: prepared.hidden, profile: prepared.profile };
 }
 
-function formatSize(bytes: number): string {
+export function formatSize(bytes: number): string {
   return bytes < 1024 ? `${bytes}B` : `${(bytes / 1024).toFixed(1)}KB`;
 }
 

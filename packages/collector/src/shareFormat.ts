@@ -34,3 +34,9 @@ export interface ShareData {
   handle: string;
   profile: HarnessProfile;
 }
+
+/** Input of the README card renderer (share/card.tsx). */
+export interface CardData extends ShareData {
+  /** Print MCP names under the equipment. */
+  names: boolean;
+}

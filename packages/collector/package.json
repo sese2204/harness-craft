@@ -1,6 +1,6 @@
 {
   "name": "harness-craft",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Turn your Claude Code and Codex harness (MCP, skills, hooks, subagents) into a pixel-RPG character sheet HTML. No network.",
   "keywords": [
     "claude-code",
@@ -33,7 +33,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/build-share-template.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/build-share-template.mjs && node scripts/build-card-renderer.mjs",
     "typecheck": "tsc -p tsconfig.test.json && tsc -p share/tsconfig.json",
     "test": "pnpm run build && node --import tsx --test \"test/**/*.test.ts\"",
     "prepublishOnly": "pnpm run build"

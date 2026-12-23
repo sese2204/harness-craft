@@ -2,6 +2,26 @@
 
 내 Claude Code·Codex·Pi 하네스(MCP·스킬·훅·서브에이전트)와 사용 기록을 픽셀 RPG 캐릭터 시트로 만든다.
 
+![harness-craft 카드 예시](docs/card-sample.svg)
+
+## GitHub 프로필에 넣기
+
+```bash
+npx harness-craft card --name <닉네임>
+# → ./harness-card.svg  (움직이는 SVG)
+```
+
+`harness-card.svg` 를 프로필 저장소(`<아이디>/<아이디>`)의 `README.md` 옆에 두고 이 줄을 넣는다.
+
+```html
+<img src="./harness-card.svg" alt="harness-craft card" width="840">
+```
+
+카드에는 MCP·스킬·에이전트 이름이 들어가지 않는다. MCP 이름을 보이려면 `--names` 를 준다.
+기록은 내 컴퓨터에만 있으므로, 갱신하려면 명령을 다시 돌려 파일을 커밋한다.
+
+## 전체 시트 보내기
+
 ```bash
 npx harness-craft share --name <닉네임>
 # → ./harness-sheet.html  (혼자 열리는 HTML 한 장. 이 파일만 보내면 된다)
@@ -18,12 +38,12 @@ npx harness-craft share --name <닉네임>
 
 | 경로 | 내용 |
 |---|---|
-| `packages/collector` | npm 패키지 `harness-craft`. 스캔 CLI 와 `share` 명령 |
+| `packages/collector` | npm 패키지 `harness-craft`. 스캔 CLI 와 `share`·`card` 명령 |
 | `packages/schema` | 수집 결과(`harness-profile.json`) 타입 |
 | `packages/sheet` | 수집 결과를 시트 값으로 바꾸는 규칙(레어도·스탯·레벨) |
 | `packages/sheet-ui` | 시트 화면 React 컴포넌트와 폰트 |
 | `apps/web` | Next.js 미리보기(`/preview` 에서 파일을 브라우저 안에서만 열어 본다) |
-| `docs` | [수집기 명세](docs/collector-spec.md), [시트 변환 규칙](docs/sheet-mapping.md), [공유 HTML 명세](docs/share-spec.md) |
+| `docs` | [수집기 명세](docs/collector-spec.md), [시트 변환 규칙](docs/sheet-mapping.md), [공유 HTML 명세](docs/share-spec.md), [README 카드 명세](docs/card-spec.md) |
 
 ## 개발
 
