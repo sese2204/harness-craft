@@ -37,6 +37,6 @@ export interface ShareData {
 
 /** Input of the README card renderer (share/card.tsx). */
 export interface CardData extends ShareData {
-  /** Print MCP names under the equipment. */
+  /** Print MCP names next to the skill and agent names. */
   names: boolean;
 }

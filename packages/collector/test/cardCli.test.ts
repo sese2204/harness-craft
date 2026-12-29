@@ -37,23 +37,34 @@ test('card writes a self-contained SVG and prints the README line', () =>
     assert.match(r.stderr, /<img src="\.\/harness-card\.svg"/);
   }));
 
-test('no item names by default; --names prints equipped MCP names and --hide removes them', () =>
+test('skill and agent names are printed, MCP names only with --names, and --hide removes them', () =>
   withHome(async (home) => {
-    const profileRun = run(['scan', '--json', '--home', home], home);
-    const profile = JSON.parse(profileRun.stdout);
+    const card = async (out: string, ...args: string[]) => {
+      const r = run(['card', '--home', home, '--out', out, ...args], home);
+      assert.equal(r.status, 0, r.stderr);
+      return visible(await readFile(join(home, out), 'utf8'));
+    };
+    const profile = JSON.parse(run(['scan', '--json', '--home', home], home).stdout);
     const tools = [profile.claudeCode, profile.codex, profile.pi];
-    const names: string[] = tools.flatMap((t) => [...t.mcpServers, ...t.skills, ...(t.agents ?? [])].map((i: { name: string }) => i.name));
+    const namesOf = (key: string): string[] => tools.flatMap((t) => (t[key] ?? []).map((i: { name: string }) => i.name));
+    const mcpLine = (svg: string) => />MCP {2}([^<]+)<\/text>/.exec(svg)?.[1];
 
-    assert.equal(run(['card', '--home', home], home).status, 0);
-    const plain = visible(await readFile(join(home, 'harness-card.svg'), 'utf8'));
-    for (const name of names) assert.equal(plain.includes(name), false, `name in the card: ${name}`);
+    const plain = await card('plain.svg');
+    const printed = (svg: string, names: string[]) => names.filter((n) => svg.includes(`>${n}</text>`));
+    const skill = printed(plain, namesOf('skills'))[0];
+    const agent = printed(plain, namesOf('agents'))[0];
+    assert.ok(skill, 'a skill name is printed');
+    assert.ok(agent, 'an agent name is printed');
+    assert.equal(mcpLine(plain), undefined);
+    assert.deepEqual(printed(plain, namesOf('mcpServers')), []);
 
-    assert.equal(run(['card', '--home', home, '--names', '--out', 'names.svg'], home).status, 0);
-    const named = visible(await readFile(join(home, 'names.svg'), 'utf8'));
-    const printed = names.find((name) => named.includes(`>${name}</text>`));
-    assert.ok(printed, 'an equipped MCP name is printed');
-    assert.equal(run(['card', '--home', home, '--names', '--hide', printed, '--out', 'hidden.svg'], home).status, 0);
-    assert.equal((await readFile(join(home, 'hidden.svg'), 'utf8')).includes(`>${printed}</text>`), false);
+    const named = await card('names.svg', '--names');
+    const mcp = mcpLine(named)?.split(' · ')[0];
+    assert.ok(mcp && namesOf('mcpServers').includes(mcp), `MCP line: ${mcp}`);
+
+    const hidden = await card('hidden.svg', '--names', '--hide', skill, '--hide', agent, '--hide', mcp);
+    assert.deepEqual(printed(hidden, [skill, agent]), []);
+    assert.equal(mcpLine(hidden)?.split(' · ').includes(mcp) ?? false, false);
     for (const marker of [...LEAK_MARKERS, home]) assert.equal(named.includes(marker), false, `marker leaked: ${marker}`);
   }));
 

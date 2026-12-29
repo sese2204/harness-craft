@@ -30,7 +30,8 @@ npx harness-craft card --name <닉네임>
 ```
 
 움직이는 SVG 한 장이다. README 옆에 두고 `<img src="./harness-card.svg" alt="harness-craft card" width="840">` 를 넣는다.
-`--hide`·`--out`·`--no-usage`·`--no-plan` 은 위와 같다. 항목 이름은 넣지 않으며, `--names` 를 주면 장착한 MCP 이름만 적는다.
+`--hide`·`--out`·`--no-usage`·`--no-plan` 은 위와 같다. 많이 쓴 스킬 8개와 서브에이전트 4개의 이름을 적으니,
+공개하면 안 되는 이름은 `--hide` 로 뺀다. MCP 이름은 `--names` 를 줄 때만 적는다.
 구독 등급은 배경 그림으로 드러날 수 있다. 빼려면 `--no-plan` 을 준다.
 
 원본 데이터만 필요하면 `npx harness-craft` 로 `harness-profile.json` 을 만든다.

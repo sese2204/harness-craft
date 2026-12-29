@@ -9,15 +9,15 @@ import { StageScene } from './stage';
 import { COLOR, RARITY, formatCompact } from './theme';
 
 export const CARD_W = 840;
-export const CARD_H = 336;
+export const CARD_H = 400;
 
 /** Stage window: a crop of the sheet's 322×394 stage scene, starting at SCENE_TOP. */
-const WINDOW = { x: 12, y: 12, w: 322, h: 312 };
-const SCENE_TOP = 44;
+const WINDOW = { x: 12, y: 12, w: 322, h: 376 };
+const SCENE_TOP = 18;
 const HERO_AT = { x: 65, y: 64 };
 const COMPANION_SCALE = 5;
-/** In front of the hero, clear of the weapon and shield. */
-const COMPANIONS_AT = [{ x: 14, y: 292 }, { x: 268, y: 292 }, { x: 52, y: 300 }, { x: 228, y: 300 }] as const;
+/** One row in front of the hero, each over its name plate. */
+const COMPANION = { step: 80.5, y: 313, plateY: 366 };
 const INFO = { x: 354, w: 462 };
 
 const FRAME: Readonly<Record<HeroRank, { edge: string; light: string }>> = {
@@ -162,18 +162,24 @@ function Ground({ model }: { model: SheetModel }) {
 }
 
 function Companion({ member, index }: { member: PartyMember; index: number }) {
-  const at = COMPANIONS_AT[index];
-  if (!at) return null;
+  const center = COMPANION.step * (index + 0.5);
   return (
-    <g transform={`translate(${at.x} ${at.y})`}>
+    <g transform={`translate(${center - 20} ${COMPANION.y})`}>
       <ellipse cx={20} cy={50} rx={18} ry={3} fill={COLOR.ink} />
       <g className="cheer" style={{ animationDelay: `${index * 0.12}s` }}>
         <g transform={`scale(${COMPANION_SCALE})`}>
           <Pixels rows={PARTY_ROWS} pal={partyPalette(member)} />
         </g>
       </g>
+      <text className="kr" x={20} y={65} fontSize={12} fill={COLOR.text} textAnchor="middle">{clip(memberName(member.name), 13)}</text>
+      {member.uses > 0 && <text className="kr" x={20} y={77} fontSize={11} fill={member.badge} textAnchor="middle">{`${formatCompact(member.uses)}회`}</text>}
     </g>
   );
+}
+
+/** The model prefix is dropped: the outfit already shows the model, and the plate is narrow. */
+function memberName(name: string): string {
+  return name.replace(/^(?:opus|sonnet|haiku)-(?=.)/, '');
 }
 
 function Bar({ x, y, w, h, value, color, delay }: { x: number; y: number; w: number; h: number; value: number; color: string; delay: number }) {
@@ -226,30 +232,35 @@ function clip(text: string, max: number): string {
   return out;
 }
 
-function Equipment({ model, names }: { model: SheetModel; names: boolean }) {
-  const step = INFO.w / model.equipment.length;
-  return model.equipment.map((slot, i) => {
-    const cx = INFO.x + step * i + step / 2;
-    const color = slot.item ? RARITY[slot.item.rarity].color : COLOR.border;
-    const glow = glowOf(slot);
-    return (
-      <g key={slot.slot}>
-        {glow && <rect className="glow" x={cx - 27} y={211} width={54} height={54} fill="none" stroke={glow} strokeWidth={2} opacity={0.8} />}
-        <rect x={cx - 23} y={215} width={46} height={46} fill={COLOR.well} stroke={color} strokeWidth={3} strokeDasharray={slot.item ? undefined : '5 4'} />
-        {slot.item && (
-          <g transform={`translate(${cx - 16} 222) scale(4)`}>
-            <Pixels rows={ICONS[slot.item.icon]} pal={PAL} />
+const SKILLS_SHOWN = 8;
+
+/** Two columns of the most used skills, by name: the part of the harness its owner made. */
+function Skills({ model, rowH }: { model: SheetModel; rowH: number }) {
+  const shown = model.skills.shown.slice(0, SKILLS_SHOWN);
+  return (
+    <>
+      <text className="px" x={INFO.x} y={226} fontSize={10} fill={COLOR.gold}>SKILLS</text>
+      <text className="kr" x={INFO.x + INFO.w} y={226} fontSize={12} fill={COLOR.dim} textAnchor="end">{`${shown.length} / ${model.skills.total}`}</text>
+      {shown.length === 0 && <text className="kr" x={INFO.x} y={256} fontSize={14} fill={COLOR.dim}>아직 배운 스킬이 없음</text>}
+      {shown.map((skill, i) => {
+        const x = INFO.x + (i % 2) * 238;
+        const y = 236 + Math.floor(i / 2) * rowH;
+        const color = RARITY[skill.rarity].color;
+        const glow = skill.rarity === 'epic' || skill.rarity === 'legendary';
+        return (
+          <g key={skill.name}>
+            {glow && <rect className="glow" x={x - 1} y={y - 1} width={26} height={26} fill="none" stroke={color} strokeWidth={2} />}
+            <rect x={x + 2} y={y + 2} width={20} height={20} fill={COLOR.well} stroke={color} strokeWidth={2} />
+            <g transform={`translate(${x + 4} ${y + 4}) scale(2)`}>
+              <Pixels rows={ICONS[skill.icon]} pal={PAL} />
+            </g>
+            <text className="kr" x={x + 31} y={y + 17} fontSize={14} fill={COLOR.text}>{clip(skill.name, 21)}</text>
+            {skill.uses > 0 && <text className="kr" x={x + 224} y={y + 17} fontSize={12} fill={color} textAnchor="end">{formatCompact(skill.uses)}</text>}
           </g>
-        )}
-        <text className="kr" x={cx} y={280} fontSize={12} fill={slot.item ? COLOR.soft : COLOR.dim} textAnchor="middle">
-          {names && slot.item ? clip(slot.item.name, 12) : slot.label}
-        </text>
-        <text className="kr" x={cx} y={294} fontSize={11} fill={slot.item ? color : COLOR.dim} textAnchor="middle">
-          {slot.item ? `${formatCompact(slot.item.calls)}회` : '빈 칸'}
-        </text>
-      </g>
-    );
-  });
+        );
+      })}
+    </>
+  );
 }
 
 function Header({ model }: { model: SheetModel }) {
@@ -286,7 +297,7 @@ function Frame({ rank }: { rank: HeroRank }) {
 
 export interface ProfileCardProps {
   model: SheetModel;
-  /** Print MCP names under the equipment. Off by default: the card is meant for a public page. */
+  /** Print MCP names too. Off by default: server names often carry a company name, and the card is for a public page. */
   names: boolean;
   /** `@font-face` rules with data URIs. */
   fontCss: string;
@@ -295,6 +306,7 @@ export interface ProfileCardProps {
 export function ProfileCard({ model, names, fontCss }: ProfileCardProps) {
   const { level, mana } = model;
   const sources = model.sources.map((s) => SOURCE_NAME[s]).join(' · ');
+  const mcp = names ? model.equipment.flatMap((s) => (s.item ? [s.item.name] : [])).join(' · ') : '';
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={CARD_W} height={CARD_H} viewBox={`0 0 ${CARD_W} ${CARD_H}`} role="img" shapeRendering="crispEdges">
       <title>{`@${model.handle} · LV.${level.level} ${heroClassLabel(model.hero)} · ${model.title}`}</title>
@@ -305,6 +317,7 @@ export function ProfileCard({ model, names, fontCss }: ProfileCardProps) {
         {model.stage && <StageScene kind={model.stage.kind} flameClass="flame" />}
         <Ground model={model} />
         <Hero model={model} />
+        {model.party.members.length > 0 && <rect y={COMPANION.plateY} width={WINDOW.w} height={SCENE_TOP + WINDOW.h - COMPANION.plateY} fill={COLOR.ink} opacity={0.82} />}
         {model.party.members.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => <Companion key={m.name} member={m} index={i} />)}
       </svg>
       <rect x={WINDOW.x + WINDOW.w} y={WINDOW.y} width={3} height={WINDOW.h} fill={COLOR.border} />
@@ -312,9 +325,10 @@ export function ProfileCard({ model, names, fontCss }: ProfileCardProps) {
       <Gauge label="EXP" y={mana ? 88 : 98} value={level.progress} amount={`${Math.round(level.progress * 100)}%`} color={COLOR.green} delay={0.2} />
       {mana && <Gauge label="MP" y={110} value={mana.fill} amount={formatCompact(mana.tokens)} color={COLOR.blue} delay={0.35} />}
       <Stats model={model} />
-      <Equipment model={model} names={names} />
-      <text className="kr" x={INFO.x} y={317} fontSize={12} fill={COLOR.dim}>{`${sources} · 스킬 ${model.skills.total} · 파티 ${model.party.total}`}</text>
-      <text className="kr" x={INFO.x + INFO.w} y={317} fontSize={12} fill={COLOR.dim} textAnchor="end">{`harness-craft · ${model.updatedAt}`}</text>
+      <Skills model={model} rowH={mcp ? 29 : 32} />
+      {mcp && <text className="kr" x={INFO.x} y={365} fontSize={12} fill={COLOR.soft}>{clip(`MCP  ${mcp}`, 76)}</text>}
+      <text className="kr" x={INFO.x} y={382} fontSize={12} fill={COLOR.dim}>{`${sources} · 스킬 ${model.skills.total} · 파티 ${model.party.total}`}</text>
+      <text className="kr" x={INFO.x + INFO.w} y={382} fontSize={12} fill={COLOR.dim} textAnchor="end">{`harness-craft · ${model.updatedAt}`}</text>
       {model.hero.rank === '각성' && <path className="shine" d={`M0 0h50l-70 ${CARD_H}h-50z`} fill="#fff" />}
       <Frame rank={model.hero.rank} />
     </svg>

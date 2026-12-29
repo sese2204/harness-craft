@@ -43,6 +43,7 @@ export function formatCardSummary(result: CardResult, names: boolean, plan: bool
   const lines = [
     `저장: ${result.out} (${formatSize(result.bytes)})`,
     `숨긴 항목: ${result.hidden}개`,
+    '스킬·에이전트 이름: 많이 쓴 것을 적음 (공개하면 안 되는 이름은 --hide 로 뺌)',
     `MCP 이름: ${names ? '적음 (공개해도 되는 이름인지 확인하세요)' : '뺌 (--names 로 적음)'}`,
     planLine(result.profile, plan),
     '',

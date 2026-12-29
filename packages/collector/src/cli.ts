@@ -30,7 +30,7 @@ share — 혼자 열리는 캐릭터 시트 HTML 한 장을 만든다
 card — GitHub README 에 넣는 움직이는 SVG 카드를 만든다
   --out <file>      저장 위치 (기본 ./${DEFAULT_CARD_OUT})
   --name, --hide    share 와 같음
-  --names           장비 아래에 MCP 이름을 적음 (기본은 투구·무기 같은 칸 이름만)
+  --names           MCP 이름도 적음 (기본은 스킬·에이전트 이름만)
 
 공통
   --no-usage        대화 기록 집계를 건너뜀 (usage 는 null)

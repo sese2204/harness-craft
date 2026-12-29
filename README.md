@@ -17,7 +17,8 @@ npx harness-craft card --name <닉네임>
 <img src="./harness-card.svg" alt="harness-craft card" width="840">
 ```
 
-카드에는 MCP·스킬·에이전트 이름이 들어가지 않는다. MCP 이름을 보이려면 `--names` 를 준다.
+카드에는 많이 쓴 스킬 8개와 서브에이전트 4개의 이름이 들어간다. 공개하면 안 되는 이름은 `--hide` 로 뺀다.
+MCP 이름은 회사 이름이 섞이기 쉬워 기본으로 빠지고, `--names` 를 주면 들어간다.
 기록은 내 컴퓨터에만 있으므로, 갱신하려면 명령을 다시 돌려 파일을 커밋한다.
 
 ## 전체 시트 보내기
