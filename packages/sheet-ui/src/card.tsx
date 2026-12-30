@@ -41,6 +41,7 @@ const CSS = `
 .glow{animation:glow 1.2s steps(1) infinite}
 .aura{animation:aura 1.8s steps(3) infinite}
 .flame{animation:aura .5s steps(2) infinite}
+.cast{opacity:0;animation:cast 8s infinite}
 .spark{opacity:0;animation:rise 2.6s steps(6) infinite}
 .shine{opacity:0;animation:shine 8s 1.5s infinite}
 @keyframes bob{50%{transform:translateY(-4px)}}
@@ -139,6 +140,44 @@ function Hero({ model }: { model: SheetModel }) {
   );
 }
 
+/** The hero shouts one of the top skills on every swing, in turn. */
+const CAST_SKILLS = 3;
+const SWING_S = 8;
+
+/** Shown from just before the hop (56% of a swing cycle) to after the cheer; hidden while the others take their turn. */
+function castKeyframes(count: number): string {
+  const at = (percent: number) => `${(percent / count).toFixed(2)}%`;
+  return `@keyframes cast{0%,${at(55)}{opacity:0;transform:translateY(10px)}${at(57)}{opacity:1;transform:translateY(-3px)}${at(59)},${at(82)}{opacity:1;transform:none}${at(85)},100%{opacity:0;transform:translateY(-6px)}}`;
+}
+
+function Casts({ model }: { model: SheetModel }) {
+  const skills = model.skills.shown.slice(0, CAST_SKILLS);
+  if (skills.length === 0) return null;
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: castKeyframes(skills.length) }} />
+      {skills.map((skill, i) => {
+        const name = clip(skill.name, 24);
+        const w = columns(name) * 7 + 84;
+        const color = RARITY[skill.rarity].color;
+        return (
+          <g key={skill.name} className="cast" style={{ animationDuration: `${SWING_S * skills.length}s`, animationDelay: `${SWING_S * i}s` }}>
+            <g transform={`translate(${Math.round((WINDOW.w - w) / 2)} ${SCENE_TOP + 6})`}>
+              <rect width={w} height={26} fill={COLOR.ink} stroke={color} strokeWidth={2} />
+              <path d={`M${w / 2 - 6} 27h12v4h-4v4h-4v-4h-4z`} fill={color} />
+              <g transform="translate(7 5) scale(2)">
+                <Pixels rows={ICONS[skill.icon]} pal={PAL} />
+              </g>
+              <text className="kr" x={29} y={18} fontSize={14} fill={color}>{name}</text>
+              <text className="kr" x={w - 8} y={18} fontSize={14} fill={COLOR.text} textAnchor="end">시전!</text>
+            </g>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
 function Ground({ model }: { model: SheetModel }) {
   const rarities = model.equipment.map((s) => s.item?.rarity);
   const fullSet = rarities.every((r) => r === 'epic' || r === 'legendary');
@@ -219,12 +258,16 @@ function Stats({ model }: { model: SheetModel }) {
   });
 }
 
-/** Cuts to `max` half-width columns; Hangul and other wide characters take two. */
+const columnsOf = (ch: string): number => ((ch.codePointAt(0) ?? 0) > 0x10ff ? 2 : 1);
+/** Width in half-width columns; Hangul and other wide characters take two. */
+const columns = (text: string): number => [...text].reduce((n, ch) => n + columnsOf(ch), 0);
+
+/** Cuts to `max` half-width columns. */
 function clip(text: string, max: number): string {
   let width = 0;
   let out = '';
   for (const ch of text) {
-    const w = (ch.codePointAt(0) ?? 0) > 0x10ff ? 2 : 1;
+    const w = columnsOf(ch);
     if (width + w > max) return `${out.slice(0, -1)}…`;
     width += w;
     out += ch;
@@ -301,16 +344,18 @@ export interface ProfileCardProps {
   names: boolean;
   /** `@font-face` rules with data URIs. */
   fontCss: string;
+  /** One complete frame without motion, for raster export. */
+  still?: boolean;
 }
 
-export function ProfileCard({ model, names, fontCss }: ProfileCardProps) {
+export function ProfileCard({ model, names, fontCss, still = false }: ProfileCardProps) {
   const { level, mana } = model;
   const sources = model.sources.map((s) => SOURCE_NAME[s]).join(' · ');
   const mcp = names ? model.equipment.flatMap((s) => (s.item ? [s.item.name] : [])).join(' · ') : '';
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={CARD_W} height={CARD_H} viewBox={`0 0 ${CARD_W} ${CARD_H}`} role="img" shapeRendering="crispEdges">
       <title>{`@${model.handle} · LV.${level.level} ${heroClassLabel(model.hero)} · ${model.title}`}</title>
-      <style dangerouslySetInnerHTML={{ __html: `${fontCss}\n${CSS}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `${fontCss}\n${CSS}${still ? '\n*{animation:none!important}' : ''}` }} />
       <rect width={CARD_W} height={CARD_H} fill={COLOR.panel} />
       <svg x={WINDOW.x} y={WINDOW.y} width={WINDOW.w} height={WINDOW.h} viewBox={`0 ${SCENE_TOP} ${WINDOW.w} ${WINDOW.h}`}>
         <rect y={SCENE_TOP} width={WINDOW.w} height={WINDOW.h} fill={COLOR.well} />
@@ -319,6 +364,7 @@ export function ProfileCard({ model, names, fontCss }: ProfileCardProps) {
         <Hero model={model} />
         {model.party.members.length > 0 && <rect y={COMPANION.plateY} width={WINDOW.w} height={SCENE_TOP + WINDOW.h - COMPANION.plateY} fill={COLOR.ink} opacity={0.82} />}
         {model.party.members.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => <Companion key={m.name} member={m} index={i} />)}
+        <Casts model={model} />
       </svg>
       <rect x={WINDOW.x + WINDOW.w} y={WINDOW.y} width={3} height={WINDOW.h} fill={COLOR.border} />
       <Header model={model} />

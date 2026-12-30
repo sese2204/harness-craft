@@ -16,7 +16,11 @@ export async function readProfileFile(file: File): Promise<ParseResult> {
   if (file.size > MAX_PROFILE_BYTES) {
     return { ok: false, errors: [`파일이 너무 큽니다 (${(file.size / 1024 / 1024).toFixed(1)}MB). 5MB 이하만 열 수 있습니다.`] };
   }
-  const text = await readText(file);
+  return parseProfileText(await readText(file));
+}
+
+/** Also used for a profile pasted from the clipboard (`npx harness-craft --json | pbcopy`). */
+export function parseProfileText(text: string): ParseResult {
   let json: unknown;
   try {
     json = JSON.parse(text);

@@ -1,5 +1,5 @@
 // Contract between the share template (share/entry.tsx, scripts/build-share-template.mjs) and the CLI (docs/share-spec.md).
-// No imports with runtime code: the browser bundle and the build script both load this module.
+// No imports with runtime code: the browser bundle, the web studio and the build script load this module.
 import type { HarnessProfile } from './types.js';
 
 /** Id of the element the sheet renders into. */
@@ -39,4 +39,26 @@ export interface ShareData {
 export interface CardData extends ShareData {
   /** Print MCP names next to the skill and agent names. */
   names: boolean;
+}
+
+const HTML_UNSAFE: Readonly<Record<string, string>> = {
+  '<': '\\u003c',
+  '>': '\\u003e',
+  '&': '\\u0026',
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+};
+
+/** JSON safe to place inside `<script>`: no `</script>`, `<!--` or line separators survive as raw characters. */
+export function escapeJsonForHtml(value: unknown): string {
+  return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (ch) => HTML_UNSAFE[ch] ?? ch);
+}
+
+/** Replaces the one placeholder in the template. Throws when it is missing or appears more than once. */
+export function fillShareTemplate(template: string, data: unknown): string {
+  const at = template.indexOf(SHARE_PLACEHOLDER);
+  if (at === -1 || template.indexOf(SHARE_PLACEHOLDER, at + 1) !== -1) {
+    throw new Error(`공유 템플릿에 자리표시자 ${SHARE_PLACEHOLDER} 가 정확히 한 번 있어야 합니다.`);
+  }
+  return `${template.slice(0, at)}${escapeJsonForHtml(data)}${template.slice(at + SHARE_PLACEHOLDER.length)}`;
 }

@@ -43,8 +43,8 @@ npx harness-craft share --name <닉네임>
 | `packages/schema` | 수집 결과(`harness-profile.json`) 타입 |
 | `packages/sheet` | 수집 결과를 시트 값으로 바꾸는 규칙(레어도·스탯·레벨) |
 | `packages/sheet-ui` | 시트 화면 React 컴포넌트와 폰트 |
-| `apps/web` | Next.js 미리보기(`/preview` 에서 파일을 브라우저 안에서만 열어 본다) |
-| `docs` | [수집기 명세](docs/collector-spec.md), [시트 변환 규칙](docs/sheet-mapping.md), [공유 HTML 명세](docs/share-spec.md), [README 카드 명세](docs/card-spec.md) |
+| `apps/web` | Next.js 카드 만들기 화면(`/preview`). 파일을 브라우저 안에서만 열고 SVG·PNG·HTML 로 저장한다 |
+| `docs` | [수집기 명세](docs/collector-spec.md), [시트 변환 규칙](docs/sheet-mapping.md), [공유 HTML 명세](docs/share-spec.md), [README 카드 명세](docs/card-spec.md), [웹 명세](docs/web-spec.md) |
 
 ## 개발
 

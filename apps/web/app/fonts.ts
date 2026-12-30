@@ -1,14 +1,12 @@
-import { Press_Start_2P } from 'next/font/google';
 import localFont from 'next/font/local';
 
-export const pressStart = Press_Start_2P({
-  weight: '400',
-  subsets: ['latin'],
+// Both from packages/sheet-ui/fonts, SIL OFL 1.1, with their licenses next to them. Local files keep the build offline.
+export const pressStart = localFont({
+  src: '../node_modules/@harness-craft/sheet-ui/fonts/PressStart2P-Regular.woff2',
   display: 'swap',
   variable: '--font-press-start',
 });
 
-// NeoDunggeunmo v1.601, SIL OFL 1.1 — the file and its license live in packages/sheet-ui/fonts (NEODGM-OFL.txt).
 export const neodgm = localFont({
   src: '../node_modules/@harness-craft/sheet-ui/fonts/neodgm.woff2',
   display: 'swap',

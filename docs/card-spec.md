@@ -31,11 +31,12 @@ MCP 이름은 회사 이름이 섞이기 쉬워 기본으로 적지 않고, `--n
 
 - 열릴 때 EXP·MP·스탯 막대가 차오른다.
 - 8초마다 본체가 뛰어 주무기를 휘두르고(무기가 있을 때 궤적 색은 그 레어도), 동료들이 차례로 뛴다.
+- 휘두를 때마다 많이 쓴 스킬 3개를 돌아가며 `<스킬 이름> 시전!` 말풍선으로 외친다.
 - 눈 깜빡임, 숨쉬기, 레전더리 반짝이, 횃불.
 - 테두리는 레벨 구간을 따른다: 견습 나무, 정식 은, 숙련 보라, 각성 금(빛이 훑고 지나간다).
 
 ## 구현
 
-그림은 `packages/sheet-ui/src/card.tsx` 이고, 본체 도트와 겹치는 순서는 시트와 같은 `heroLayers.ts` 를 쓴다.
+그림은 `packages/sheet-ui/src/card.tsx`, SVG 문자열로 만드는 곳은 CLI 와 웹이 함께 쓰는 `cardSvg.tsx` 다. 본체 도트와 겹치는 순서는 시트와 같은 `heroLayers.ts` 를 쓴다.
 `scripts/build-card-renderer.mjs` 가 `share/card.tsx` 를 React 서버 렌더러와 함께 `dist/card-renderer.cjs` 로 묶으므로
 런타임 의존성은 늘지 않는다. CLI 는 `card` 를 실행할 때만 이 파일을 읽는다.

@@ -11,6 +11,7 @@ body {
   padding: 0;
   background: #110e1b;
   color: #f3eee2;
+  color-scheme: dark;
   font-family: var(--font-neodgm), 'NeoDunggeunmo', var(--font-press-start), monospace;
   -webkit-font-smoothing: none;
 }

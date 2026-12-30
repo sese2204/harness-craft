@@ -1,5 +1,5 @@
 .wrap {
-  max-width: 960px;
+  max-width: 840px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -48,8 +48,7 @@
 
 .cta {
   align-self: flex-start;
-  font-family: var(--font-press-start), 'Press Start 2P', monospace;
-  font-size: 13px;
+  font-size: 18px;
   color: #110e1b !important;
   background: #ffc23d;
   padding: 16px 20px;

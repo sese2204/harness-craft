@@ -10,7 +10,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./card": "./src/card.tsx",
+    "./card": "./src/cardSvg.tsx",
     "./pixel": "./src/pixel.tsx",
     "./base.css": "./src/base.css",
     "./fonts/*": "./fonts/*"

@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 
-import { PreviewApp } from '@/components/preview/PreviewApp';
+import { Studio } from '@/components/studio/Studio';
 
 export const metadata: Metadata = {
-  title: 'DEV.QUEST — 미리보기',
+  title: 'DEV.QUEST — 내 카드 만들기',
 };
 
 export default function PreviewPage() {
   return (
     <main className="page">
-      <PreviewApp />
+      <h1 className="visually-hidden">내 하네스 카드 만들기</h1>
+      <Studio />
     </main>
   );
 }
