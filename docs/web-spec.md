@@ -41,6 +41,12 @@
 | 업적 배지 | 미룸 | 칭호·레벨·레어도와 겹친다 |
 | 효과음 | 뺌 | README 에서는 나지 않고 웹에서는 놀라게 한다 |
 
+## 퍼뜨리기
+
+- 모든 화면 위에 저장소 링크와 Star 버튼이 있고, 파일을 저장하면 Star 를 권하는 줄이 한 번 나온다.
+- Star 는 GitHub 로그인이 있어야 하므로 버튼은 저장소를 새 탭으로 연다. 별 개수는 가져오지 않는다(외부 요청을 만들지 않는다).
+- 보낸 시트 HTML 의 아래쪽 「나도 만들기」는 이 사이트로, README 카드는 저장소로 이어진다.
+
 ## 배포
 
 GitHub Pages `https://sese2204.github.io/harness-craft/`. `main` 에 push 하면 `.github/workflows/pages.yml` 이 테스트하고,

@@ -11,6 +11,8 @@ import { DEFAULT_SETTINGS, buildPublication, hideGroups, type Publication, type 
 import { loadSettings, storeSettings } from '@/lib/savedSettings';
 import { parseProfileText, readProfileFile } from '@/lib/readProfile';
 
+import { StarLink } from '@/components/site/StarLink';
+
 import { CardStage } from './CardStage';
 import { SettingsPanel } from './SettingsPanel';
 import styles from './studio.module.css';
@@ -80,6 +82,7 @@ export function Studio() {
   const [loadErrors, setLoadErrors] = useState<string[] | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   const checkedName = validateShareName(settings.handle);
@@ -133,6 +136,7 @@ export function Studio() {
     setExportError(null);
     try {
       download(await make(publication), fileName);
+      setSaved(true);
     } catch (error: unknown) {
       setExportError(messageOf(error, '파일을 만들지 못했습니다.'));
     } finally {
@@ -146,6 +150,17 @@ export function Studio() {
     const file = e.dataTransfer.files[0];
     if (file) void openFile(file);
   };
+
+  const savedNote = (
+    <div role="status" className={saved ? styles.saved : 'visually-hidden'}>
+      {saved && (
+        <>
+          <p>저장했습니다! 마음에 들었다면 저장소에 Star 를 눌러 주세요.</p>
+          <StarLink label="Star 누르러 가기" />
+        </>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -235,6 +250,7 @@ export function Studio() {
                 <button type="button" className={styles.secondary} disabled={busy} onClick={() => void save(cardPng, 'harness-card.png')}>PNG 받기</button>
                 <button type="button" className={styles.secondary} onClick={() => setSummonKey((k) => k + 1)}>소환 다시 보기</button>
               </div>
+              {savedNote}
               <div className={styles.readme}>
                 <h2>GitHub 프로필에 걸기</h2>
                 <ol>
@@ -251,6 +267,7 @@ export function Studio() {
                 <button type="button" className={styles.primary} disabled={busy} onClick={() => void save(sheetHtml, 'harness-sheet.html')}>시트 HTML 받기</button>
                 <span className={styles.hint}>혼자 열리는 파일 한 장입니다. 그대로 보내면 됩니다.</span>
               </div>
+              {savedNote}
               <CharacterSheet model={model} scanlines={false} share={null} />
             </>
           )}

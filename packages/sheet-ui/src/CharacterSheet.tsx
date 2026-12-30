@@ -27,6 +27,9 @@ export interface CharacterSheetProps {
   share?: ShareAction | null;
 }
 
+/** Where someone who was sent a sheet can make their own. */
+const SITE_URL = 'https://sese2204.github.io/harness-craft/';
+
 const SOURCE_NAMES: Readonly<Record<Origin, string>> = { claude: 'Claude Code', codex: 'Codex', pi: 'Pi' };
 
 function sourceTitle(sources: readonly Origin[]): string {
@@ -106,8 +109,14 @@ export function CharacterSheet({ model, scanlines = false, share }: CharacterShe
 
         <footer className={styles.footer}>
           <span style={{ overflowWrap: 'anywhere' }}>
-            {share === null ? `@${model.handle} · npx harness-craft share` : `dev.quest/@${model.handle}`}
+            {share === null ? `@${model.handle}` : `dev.quest/@${model.handle}`}
             {model.updatedAt && ` · 마지막 갱신 ${model.updatedAt}`}
+            {share === null && (
+              <>
+                {' · '}
+                <a href={SITE_URL} target="_blank" rel="noopener">나도 만들기 ▸</a>
+              </>
+            )}
           </span>
           <span aria-hidden="true" style={{ fontFamily: FONT_PIXEL, fontSize: 9 }}>
             {share === null ? (

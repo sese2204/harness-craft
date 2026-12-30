@@ -4,6 +4,7 @@ import type { IconName } from '@harness-craft/sheet';
 
 import { PixelIcon } from '@harness-craft/sheet-ui/pixel';
 
+import { SiteBar } from '@/components/site/SiteBar';
 import { CardStage } from '@/components/studio/CardStage';
 
 import { asset } from '@/lib/asset';
@@ -42,6 +43,7 @@ export default function HomePage() {
   return (
     <main className="page">
       <div className={styles.wrap}>
+        <SiteBar home={false} />
         <div className={styles.logo} aria-hidden="true">
           DEV.QUEST
         </div>

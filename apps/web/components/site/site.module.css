@@ -1,0 +1,10 @@
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+.home { font-family: var(--font-press-start), 'Press Start 2P', monospace; font-size: 16px; text-shadow: 2px 2px 0 #b05cff; }
+.links { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.repo { font-size: 15px; color: #c9c2e6; text-decoration: underline; text-underline-offset: 4px; }
+.star { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: #f3eee2; background: #3a3557; padding: 8px 12px; box-shadow: 0 3px 0 #231f38, 0 0 0 3px #0b0914; }
+.star:hover { color: #f3eee2; background: #4a4470; }
+.star:active { transform: translateY(3px); box-shadow: 0 0 0 3px #0b0914; }
+.starIcon { display: inline-flex; }
+.star:hover .starIcon { animation: hop .4s steps(2) infinite; }
+@keyframes hop { 50% { transform: translateY(-3px); } }

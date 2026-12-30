@@ -32,6 +32,8 @@
 .error p { margin: 0; }
 .error ul { margin: 8px 0 0; padding-left: 18px; color: #c9c2e6; overflow-wrap: anywhere; }
 
+.saved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; border: 3px solid #ffc23d; background: #1c1830; padding: 12px 16px; font-size: 15px; }
+.saved p { margin: 0; }
 .views { display: flex; gap: 6px; }
 .views button { font-size: 16px; color: #c9c2e6; background: #1c1830; border: 3px solid #3a3557; padding: 10px 16px; }
 .views button[aria-pressed='true'] { color: #110e1b; background: #f3eee2; border-color: #f3eee2; }
