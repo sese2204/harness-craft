@@ -82,7 +82,7 @@ export function Studio() {
   const [loadErrors, setLoadErrors] = useState<string[] | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<'카드' | '시트' | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const checkedName = validateShareName(settings.handle);
@@ -136,7 +136,7 @@ export function Studio() {
     setExportError(null);
     try {
       download(await make(publication), fileName);
-      setSaved(true);
+      setSaved(fileName.endsWith('.html') ? '시트' : '카드');
     } catch (error: unknown) {
       setExportError(messageOf(error, '파일을 만들지 못했습니다.'));
     } finally {
@@ -155,8 +155,8 @@ export function Studio() {
     <div role="status" className={saved ? styles.saved : 'visually-hidden'}>
       {saved && (
         <>
-          <p>저장했습니다! 마음에 들었다면 저장소에 Star 를 눌러 주세요.</p>
-          <StarLink label="Star 누르러 가기" />
+          <p>{saved} 획득! 지나가던 모험가님, 별 하나만 던져주세요</p>
+          <StarLink label="옛다, 별" />
         </>
       )}
     </div>

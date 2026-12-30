@@ -14,7 +14,7 @@ export function SiteBar({ home = true }: { home?: boolean }) {
         <a href={REPO_URL} target="_blank" rel="noopener" className={styles.repo}>
           GitHub 저장소<span className="visually-hidden"> (새 탭)</span>
         </a>
-        <StarLink label="Star 누르기" />
+        <StarLink label="별 하나 던져주기" />
       </span>
     </nav>
   );
