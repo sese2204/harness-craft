@@ -30,6 +30,11 @@ export function mapTools(profile: HarnessProfile, map: <T extends Tool>(tool: T)
   };
 }
 
+/** Neither the card nor the sheet draws commands or plugins, so their names have no reason to be passed on. */
+export function onlyDrawn(profile: HarnessProfile): HarnessProfile {
+  return mapTools(profile, (tool) => ({ ...tool, commands: [], ...('plugins' in tool ? { plugins: [] } : {}) }));
+}
+
 /** `iconOf` is the sheet's `mcpIcon`. A server's package, host and command go too: they name it as plainly as its name does. */
 export function hideMcpNames(profile: HarnessProfile, iconOf: (name: string) => string): HarnessProfile {
   const tools = [profile.claudeCode, profile.codex, profile.pi].filter((t) => t != null);

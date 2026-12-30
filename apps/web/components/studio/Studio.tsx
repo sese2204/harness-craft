@@ -1,20 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { DEFAULT_VISIBILITY, parseProfile, toSheet, type HarnessProfile, type ParseResult } from '@harness-craft/sheet';
+import { DEFAULT_VISIBILITY, nextQuests, parseProfile, toSheet, type HarnessProfile, type ParseResult } from '@harness-craft/sheet';
 import { CharacterSheet } from '@harness-craft/sheet-ui';
-import { readmeLine, validateShareName } from 'harness-craft/src/shareFormat.ts';
+import { OPEN_HASH, readmeLine, validateShareName } from 'harness-craft/src/shareFormat.ts';
 
 import sampleJson from '@/data/sample-profile.json';
 import { cardPng, cardSvg, download, sheetHtml } from '@/lib/exports';
 import { DEFAULT_SETTINGS, buildPublication, hideGroups, type Publication, type PublishSettings } from '@/lib/publication';
+import { profileRepo } from '@/lib/github';
+import { readOpenLink } from '@/lib/openLink';
 import { loadSettings, storeSettings } from '@/lib/savedSettings';
 import { parseProfileText, readProfileFile } from '@/lib/readProfile';
 
 import { StarLink } from '@/components/site/StarLink';
 
 import { CardStage } from './CardStage';
+import { CopyLine } from './CopyLine';
+import { NamePrompt } from './NamePrompt';
 import { SettingsPanel } from './SettingsPanel';
+import { COMMAND, StartPanel } from './StartPanel';
 import styles from './studio.module.css';
 
 function loadSample(): HarnessProfile {
@@ -24,8 +29,6 @@ function loadSample(): HarnessProfile {
 }
 
 const SAMPLE_PROFILE = loadSample();
-const COMMAND = 'npx harness-craft';
-const COPY_COMMAND = 'npx harness-craft --json | pbcopy';
 const README_LINE = readmeLine('harness-card.svg');
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
@@ -34,27 +37,15 @@ interface Loaded {
   profile: HarnessProfile;
   /** null while the sample is shown. */
   name: string | null;
+  /** Opened from the CLI's link, which has no MCP names to show. */
+  fromLink: boolean;
 }
 
-function CopyLine({ text, label }: { text: string; label: string }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState('copied');
-    } catch {
-      setState('failed');
-    }
-  };
-  return (
-    <div className={styles.copyLine}>
-      <code>{text}</code>
-      <button type="button" className={styles.smallButton} onClick={() => void copy()} aria-label={`${label} 복사`}>
-        {state === 'copied' ? '복사됨' : state === 'failed' ? '직접 복사하세요' : '복사'}
-      </button>
-    </div>
-  );
-}
+const SAMPLE: Loaded = { profile: SAMPLE_PROFILE, name: null, fromLink: false };
+/** The open record outlives this page within the site: going to the landing page and back does not lose it. */
+let kept: Loaded = SAMPLE;
+
+type View = 'sheet' | 'card';
 
 /** Object URL of the card for the current publication, kept from the last one until the next is ready. */
 function useCardUrl(publication: Publication, onError: (message: string) => void): string | null {
@@ -75,15 +66,17 @@ function useCardUrl(publication: Publication, onError: (message: string) => void
 
 export function Studio() {
   const fileId = useId();
-  const [loaded, setLoaded] = useState<Loaded>({ profile: SAMPLE_PROFILE, name: null });
-  const [settings, setSettings] = useState<PublishSettings>(DEFAULT_SETTINGS);
-  const [view, setView] = useState<'sheet' | 'card'>('sheet');
+  const [loaded, setLoaded] = useState<Loaded>(() => kept);
+  const [settings, setSettings] = useState<PublishSettings>(() => (kept.name ? loadSettings() : DEFAULT_SETTINGS));
+  const [view, setView] = useState<View>('sheet');
   const [summonKey, setSummonKey] = useState(0);
   const summoned = useRef(false);
   const [loadErrors, setLoadErrors] = useState<string[] | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<'카드' | '시트' | null>(null);
+  const [askName, setAskName] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   const checkedName = validateShareName(settings.handle);
@@ -94,15 +87,25 @@ export function Studio() {
   const groups = useMemo(() => hideGroups(loaded.profile), [loaded.profile]);
   const cardUrl = useCardUrl(publication, setExportError);
 
-  const accept = useCallback((result: ParseResult, name: string) => {
+  const accept = useCallback((result: ParseResult, name: string, link: { name: string | null; featured: string[] } | null = null) => {
     if (!result.ok) {
       setLoadErrors(result.errors);
       return;
     }
-    setLoaded({ profile: result.profile, name });
+    kept = { profile: result.profile, name, fromLink: link !== null };
+    setLoaded(kept);
     // What was hidden last time stays hidden; showing MCP names has to be chosen again.
-    setSettings(loadSettings());
+    const before = loadSettings();
+    const next = {
+      ...before,
+      ...(link?.name ? { handle: link.name } : {}),
+      ...(link && link.featured.length > 0 ? { featured: link.featured } : {}),
+    };
+    setSettings(next);
+    setAskName(next.handle === DEFAULT_SETTINGS.handle);
     setLoadErrors(null);
+    // A card opened before is another character's: its place in the history becomes this sheet.
+    if (window.history.state?.view) window.history.replaceState({ view: 'sheet' }, '');
     setView('sheet');
     summoned.current = false;
     setSaved(null);
@@ -115,6 +118,22 @@ export function Studio() {
       setLoadErrors([messageOf(error, '파일을 읽지 못했습니다.')]);
     }
   };
+
+  useEffect(() => {
+    const { hash, pathname, search } = window.location;
+    void readOpenLink(hash).then((link) => {
+      if (link) accept(link.result, '터미널에서 가져온 기록', link);
+    });
+    // Out of the address bar, so a copied address does not carry the record along.
+    // The state stays: the router keeps its own there, and reloads the page on Back or Forward when it is gone.
+    if (hash) window.history.replaceState(window.history.state, '', pathname + search);
+    // A link put into a tab that is already here only changes the hash, so load the page again to read it.
+    const onHash = () => {
+      if (window.location.hash.startsWith(OPEN_HASH)) window.location.reload();
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [accept]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -134,14 +153,24 @@ export function Studio() {
   };
 
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const show = (next: 'sheet' | 'card') => {
+  const enter = useCallback((next: View) => {
     setView(next);
     setSaved(null);
     // The first look at the card is a summon; coming back to it is not.
     if (next !== 'card') return;
     setSummonKey(summoned.current ? 0 : 1);
     summoned.current = true;
+  }, []);
+  // The card is a step forward in the browser's history, so Back returns to the sheet instead of leaving the page.
+  const openCard = () => {
+    window.history.pushState({ view: 'card' }, '');
+    enter('card');
   };
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => enter((e.state as { view?: unknown } | null)?.view === 'card' ? 'card' : 'sheet');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [enter]);
   useEffect(() => {
     // The page changes as if it were a new one, so start it at its title. Not on arrival, when nothing was pressed yet.
     if (!loaded.name) return;
@@ -180,7 +209,10 @@ export function Studio() {
     </div>
   );
 
-  const panel = <SettingsPanel settings={settings} groups={groups} onChange={(patch) => change({ ...settings, ...patch })} onReset={() => change(DEFAULT_SETTINGS)} />;
+  const nothingFound = !loaded.profile.claudeCode && !loaded.profile.codex && !loaded.profile.pi;
+  const repo = profileRepo(handle, DEFAULT_SETTINGS.handle);
+  const panelId = `${fileId}-settings`;
+  const panel = <SettingsPanel settings={settings} groups={groups} mcpLocked={loaded.fromLink} onChange={(patch) => change({ ...settings, ...patch })} onReset={() => change(DEFAULT_SETTINGS)} />;
 
   return (
     <div
@@ -217,29 +249,7 @@ export function Studio() {
 
       {!loaded.name ? (
         <>
-          <section className={styles.start} aria-label="시작하기">
-            <h2 className={styles.title}>내 캐릭터 만들기</h2>
-            <ol className={styles.startSteps}>
-              <li>
-                <h3><span className={styles.no}>1</span>터미널에서 실행하세요</h3>
-                <CopyLine text={COMMAND} label="명령" />
-                <p className={styles.hint}>실행한 폴더에 <code>harness-profile.json</code> 파일이 생깁니다.</p>
-              </li>
-              <li>
-                <h3><span className={styles.no}>2</span>생긴 파일을 여기에 놓으세요</h3>
-                <label htmlFor={fileId} className={styles.drop}>
-                  <span className={styles.fileButton}>파일 고르기</span>
-                  <span>또는 끌어다 놓기</span>
-                </label>
-                <p className={styles.privacy}>기록은 브라우저 밖으로 나가지 않습니다</p>
-              </li>
-            </ol>
-            <details className={styles.alternative}>
-              <summary>맥이라면 파일 없이 붙여 넣기</summary>
-              <CopyLine text={COPY_COMMAND} label="맥용 명령" />
-              <p className={styles.hint}>실행하면 기록이 복사됩니다. 이 화면에서 ⌘V 를 누르세요.</p>
-            </details>
-          </section>
+          <StartPanel fileId={fileId} />
           <section className={styles.sample} aria-label="예시">
             <p className={styles.sampleTitle}><span className={styles.badge}>예시</span> 이런 캐릭터 시트가 나옵니다</p>
             <CharacterSheet model={model} scanlines={false} share={null} />
@@ -249,7 +259,7 @@ export function Studio() {
         <>
           <div className={styles.head}>
             <div>
-              {view === 'card' && <button type="button" className={styles.linkButton} onClick={() => show('sheet')}>◂ 전체 시트로</button>}
+              {view === 'card' && <button type="button" className={styles.linkButton} onClick={() => window.history.back()}>◂ 전체 시트로</button>}
               <h2 ref={titleRef} tabIndex={-1} className={styles.title}>{view === 'sheet' ? '내 캐릭터 시트' : 'GitHub 프로필 카드'}</h2>
             </div>
             <p className={styles.source}>
@@ -257,20 +267,36 @@ export function Studio() {
             </p>
           </div>
 
+          {nothingFound && (
+            <div role="alert" className={styles.error}>
+              <p>이 기록에는 Claude Code·Codex·Pi 가 없어 빈 캐릭터가 나왔습니다. 하나라도 쓴 컴퓨터에서 <code>{COMMAND}</code> 를 다시 실행해 주세요.</p>
+            </div>
+          )}
+          {askName && !nothingFound && (
+            <NamePrompt
+              onName={(name) => {
+                change({ ...settings, handle: name });
+                setAskName(false);
+              }}
+              onSkip={() => setAskName(false)}
+            />
+          )}
+
           {view === 'sheet' ? (
             <>
               <div className={styles.actions}>
                 <button type="button" className={styles.primary} disabled={busy} onClick={() => void save(sheetHtml, 'harness-sheet.html')}>시트 저장하기</button>
-                <button type="button" className={styles.secondary} onClick={() => show('card')}>GitHub 프로필 카드 소환하기 ▸</button>
+                <button type="button" className={styles.secondary} onClick={openCard}>GitHub 프로필 카드 소환하기 ▸</button>
               </div>
               {savedNote}
-              <details className={styles.settings}>
-                <summary>
-                  이름·공개 설정 <span>@{model.handle} · {hidden.length > 0 ? `${hidden.length}개 숨김` : '숨긴 이름 없음'} · MCP 이름 {mcpNames ? '보임' : '가림'}</span>
-                </summary>
-                {panel}
-              </details>
-              <CharacterSheet model={model} scanlines={false} share={null} />
+              <button type="button" className={styles.settingsToggle} aria-expanded={settingsOpen} aria-controls={panelId} onClick={() => setSettingsOpen((o) => !o)}>
+                <span aria-hidden="true">{settingsOpen ? '▾' : '▸'}</span> 이름·공개 설정{' '}
+                <small>@{model.handle} · {hidden.length > 0 ? `${hidden.length}개 숨김` : '숨긴 이름 없음'} · MCP 이름 {mcpNames ? '보임' : '가림'}</small>
+              </button>
+              <div className={styles.sheetLayout} data-open={settingsOpen}>
+                <div id={panelId} className={styles.sidePanel} hidden={!settingsOpen}>{panel}</div>
+                <CharacterSheet model={model} scanlines={false} share={null} quests={nextQuests(model)} />
+              </div>
             </>
           ) : (
             <div className={styles.layout}>
@@ -286,8 +312,20 @@ export function Studio() {
                   <h3>GitHub 프로필에 거는 법</h3>
                   <ol>
                     <li>위에서 카드를 저장합니다.</li>
-                    <li>내 아이디와 이름이 같은 저장소의 README.md 옆에 파일을 올립니다.</li>
-                    <li>README.md 에 이 줄을 넣습니다.</li>
+                    {repo ? (
+                      <>
+                        <li>
+                          <a href={repo.upload} target="_blank" rel="noopener">{handle}/{handle} 저장소에 올리기 ▸</a>{' '}
+                          <small>(없다면 <a href={repo.create} target="_blank" rel="noopener">먼저 만들기</a>. 공개 저장소로, README 를 넣어서)</small>
+                        </li>
+                        <li><a href={repo.readme} target="_blank" rel="noopener">README.md 고치기 ▸</a> 에서 이 줄을 넣습니다.</li>
+                      </>
+                    ) : (
+                      <>
+                        <li>내 아이디와 이름이 같은 저장소의 README.md 옆에 파일을 올립니다. <small>(이름에 GitHub 아이디를 적으면 바로 가는 링크가 나옵니다)</small></li>
+                        <li>README.md 에 이 줄을 넣습니다.</li>
+                      </>
+                    )}
                   </ol>
                   <CopyLine text={README_LINE} label="README 줄" />
                 </div>

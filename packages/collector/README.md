@@ -43,7 +43,8 @@ npx harness-craft card --name <닉네임>
 공개하면 안 되는 이름은 `--hide` 로 뺀다. MCP 이름은 `--names` 를 줄 때만 적는다.
 구독 등급은 배경 그림으로 드러날 수 있다. 빼려면 `--no-plan` 을 준다.
 
-원본 데이터만 필요하면 `npx harness-craft` 로 `harness-profile.json` 을 만든다.
+`npx harness-craft` 는 `harness-profile.json` 을 만들고, Enter 를 누르면 웹에서 바로 연다(묻지 않게 하려면 `--no-open`).
+기록은 주소의 `#` 뒤에 담겨 서버로 가지 않지만 브라우저 방문 기록에는 남을 수 있다. 설명과 MCP 이름은 빼고 담는다.
 
 ## 무엇을 읽고, 무엇을 담나
 

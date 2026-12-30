@@ -147,6 +147,12 @@ export interface ManaInfo {
   fill: number;
 }
 
+export interface Quest {
+  icon: IconName;
+  task: string;
+  reward: string;
+}
+
 export interface SheetModel {
   handle: string;
   /** `YYYY.MM.DD` of generatedAt (UTC), or '' when generatedAt is not an ISO date. */

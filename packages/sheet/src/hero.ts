@@ -7,7 +7,7 @@ import type { HeroInfo, HeroRank, Origin, PartyClass } from './types.js';
 /** A second tool counts as a second class once it has at least this share of the main tool's active days. */
 const MULTICLASS_MIN_SHARE = 0.25;
 
-const RANKS: ReadonlyArray<readonly [number, HeroRank]> = [
+export const RANKS: ReadonlyArray<readonly [number, HeroRank]> = [
   [50, '각성'],
   [30, '숙련'],
   [10, '정식'],

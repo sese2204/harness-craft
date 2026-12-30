@@ -37,6 +37,19 @@ export interface ShareData {
   featured?: readonly string[];
 }
 
+export const SITE_URL = 'https://sese2204.github.io/harness-craft/';
+
+/** Start of the address fragment that carries an OpenPayload: raw deflate, base64url. */
+export const OPEN_HASH = '#p=';
+
+/** What the CLI hands to the web page. Hidden items, descriptions and MCP names are already out. */
+export interface OpenPayload {
+  v: 1;
+  name?: string;
+  featured: readonly string[];
+  profile: HarnessProfile;
+}
+
 export const REPO_URL = 'https://github.com/sese2204/harness-craft';
 
 /** The README line for a card next to it. The link lets a visitor find out how to make one. */

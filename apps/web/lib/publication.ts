@@ -2,7 +2,7 @@
 // choose to show already taken out (docs/web-spec.md). Drawing and exporting never touch the original file again.
 import type { HarnessProfile } from '@harness-craft/sheet';
 import { mcpIcon } from '@harness-craft/sheet';
-import { hideMcpNames, mapTools } from 'harness-craft/src/mcpAlias.ts';
+import { hideMcpNames, mapTools, onlyDrawn } from 'harness-craft/src/mcpAlias.ts';
 import { featuredSkills } from 'harness-craft/src/shareFormat.ts';
 import { prepareShareProfile } from 'harness-craft/src/shareProfile.ts';
 
@@ -30,8 +30,7 @@ export const DEFAULT_SETTINGS: PublishSettings = { handle: 'player', hidden: [],
 
 export function buildPublication(profile: HarnessProfile, settings: PublishSettings): Publication {
   const shared = prepareShareProfile(profile, { hide: settings.hidden, descriptions: false }).profile;
-  // Neither view draws commands or plugins, so their names have no reason to leave the browser.
-  const drawn = mapTools(shared, (tool) => ({ ...tool, commands: [], ...('plugins' in tool ? { plugins: [] } : {}) }));
+  const drawn = onlyDrawn(shared);
   const planned = settings.plan ? drawn : mapTools(drawn, (tool) => ('plan' in tool ? { ...tool, plan: null } : tool));
   return {
     version: 1,

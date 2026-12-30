@@ -19,6 +19,7 @@ export { PARTY_SIZE, PASSIVE_SIZE, roleBadge, partyClass, CLASS_BADGE } from './
 export { buildHero, heroRank } from './hero.js';
 export { MANA_HALF, buildMana, buildStage } from './plan.js';
 export { STAT_AXES, score, levelFor } from './stats.js';
+export { QUEST_COUNT, nextQuests } from './quests.js';
 export { listEntries, type VisibilityEntry, type VisibilityEntries } from './entries.js';
 export { parseProfile, type ParseResult } from './validate.js';
 

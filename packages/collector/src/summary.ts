@@ -1,3 +1,4 @@
+import { SITE_URL } from './shareFormat.js';
 import type { ClaudeCodeSource, CodexSource, HarnessProfile, PiSource } from './types.js';
 
 export const NO_UPLOAD_LINE = '아무것도 업로드하지 않았습니다.';
@@ -97,6 +98,7 @@ export function formatSummary(profile: HarnessProfile, savedTo: string | null, p
     if (profile.warnings.length > MAX_WARNINGS_SHOWN) lines.push(`  … 외 ${profile.warnings.length - MAX_WARNINGS_SHOWN}건 (JSON warnings 참고)`);
   }
   lines.push(savedTo ? `저장: ${savedTo}` : '저장: 안 함 (--json, stdout 으로 출력)');
+  if (savedTo) lines.push(`캐릭터 보기: ${SITE_URL}preview/ 에서 이 파일을 여세요`);
   lines.push(NO_UPLOAD_LINE);
   return lines.join('\n') + '\n';
 }

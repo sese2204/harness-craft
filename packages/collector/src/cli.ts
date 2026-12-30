@@ -8,19 +8,23 @@ import { formatCardSummary, writeCard } from './cardCommand.js';
 import { collectProfile, type CollectOptions } from './collect.js';
 import { loadSettings, mergeSettings, NO_SETTINGS, sameSettings, saveSettings, SettingsError, settingsLine, type GivenSettings } from './settings.js';
 import { writeShareSheet, formatShareSummary } from './shareCommand.js';
+import type { HarnessProfile } from './types.js';
 import { DEFAULT_SHARE_HANDLE, SHARE_NAME_MAX_LENGTH, validateShareName } from './shareFormat.js';
-import { formatSummary } from './summary.js';
+import { askToOpen, canOpen, openInBrowser, openUrl } from './openLink.js';
+import { loadRenderer } from './renderer.js';
+import { formatSummary, foundNothing } from './summary.js';
 
 const DEFAULT_OUT = 'harness-profile.json';
 const DEFAULT_SHARE_OUT = 'harness-sheet.html';
 const DEFAULT_CARD_OUT = 'harness-card.svg';
-const USAGE = `사용법: harness-craft [scan] [--out <file>] [--json] [--no-usage] [--no-plan] [--home <dir>]
+const USAGE = `사용법: harness-craft [scan] [--out <file>] [--json] [--no-open] [--no-usage] [--no-plan] [--home <dir>]
        harness-craft share [--out <file>] [--name <이름>] [--hide <glob>]... [--feature <스킬>]... [--names] [--descriptions] [--reset] [--no-usage] [--no-plan] [--home <dir>]
        harness-craft card [--out <file>] [--name <이름>] [--hide <glob>]... [--feature <스킬>]... [--names] [--reset] [--no-usage] [--no-plan] [--home <dir>]
 
 scan (기본) — 설정과 사용 기록을 읽어 harness-profile.json 을 만든다
   --out <file>      저장 위치 (기본 ./${DEFAULT_OUT})
   --json            JSON 을 stdout 으로만 내보내고 파일은 쓰지 않음
+  --no-open         끝난 뒤 브라우저로 열지 묻지 않음
 
 share — 혼자 열리는 캐릭터 시트 HTML 한 장을 만든다
   --out <file>      저장 위치 (기본 ./${DEFAULT_SHARE_OUT})
@@ -49,7 +53,7 @@ Pi 설정은 $PI_CODING_AGENT_DIR (없으면 ~/.pi/agent) 에서, 세션은 $PI_
 `;
 
 type CommonOptions = { usage: boolean; plan: boolean; home: string; codexHome: string; piAgentDir: string; piSessionDir?: string };
-type ScanOptions = CommonOptions & { command: 'scan'; out: string; json: boolean };
+type ScanOptions = CommonOptions & { command: 'scan'; out: string; json: boolean; open: boolean };
 type PublishOptions = CommonOptions & { out: string; given: GivenSettings; names: boolean; reset: boolean };
 type ShareCliOptions = PublishOptions & { command: 'share'; descriptions: boolean };
 type CardCliOptions = PublishOptions & { command: 'card' };
@@ -60,7 +64,7 @@ class UsageError extends Error {}
 type Command = CliOptions['command'];
 /** Options beyond the common ones, per command. */
 const OWN_OPTIONS = {
-  scan: ['json'],
+  scan: ['json', 'no-open'],
   share: ['name', 'handle', 'hide', 'feature', 'names', 'reset', 'descriptions'],
   card: ['name', 'handle', 'hide', 'feature', 'names', 'reset'],
 } as const;
@@ -77,6 +81,7 @@ function parseCli(argv: readonly string[]): CliOptions | 'help' {
     options: {
       out: { type: 'string' },
       json: { type: 'boolean' },
+      'no-open': { type: 'boolean' },
       'no-usage': { type: 'boolean', default: false },
       'no-plan': { type: 'boolean', default: false },
       home: { type: 'string' },
@@ -110,7 +115,7 @@ function parseCli(argv: readonly string[]): CliOptions | 'help' {
     ...(piSessionDir !== undefined ? { piSessionDir } : {}),
   };
   if (command === 'scan') {
-    return { ...common, command, out: resolve(values.out ?? DEFAULT_OUT), json: values.json === true };
+    return { ...common, command, out: resolve(values.out ?? DEFAULT_OUT), json: values.json === true, open: values['no-open'] !== true };
   }
   const name = shareName(values.name, values.handle);
   const publish: PublishOptions = {
@@ -173,8 +178,19 @@ async function runScan(options: ScanOptions): Promise<number> {
   } else {
     await writeFile(options.out, json, 'utf8');
     process.stderr.write(formatSummary(profile, options.out, options.plan));
+    if (options.open && canOpen() && !foundNothing(profile)) await offerToOpen(profile, options);
   }
   return 0;
+}
+
+/** The settings `share` and `card` remember apply here too: a name hidden once stays out of the link. */
+async function offerToOpen(profile: HarnessProfile, options: ScanOptions): Promise<void> {
+  const settings = await loadSettings(options.home);
+  if (!(await askToOpen())) return;
+  const { mcpIcon } = await loadRenderer();
+  if (!(await openInBrowser(openUrl(profile, settings, mcpIcon)))) {
+    process.stderr.write('브라우저를 열지 못했습니다. 위 주소에서 저장된 파일을 여세요.\n');
+  }
 }
 
 async function runPublish(options: ShareCliOptions | CardCliOptions): Promise<number> {

@@ -228,7 +228,7 @@ export function InventoryPanel({ shown, total }: Props) {
   const tipSkill = tip ? shown[tip.index] : undefined;
 
   return (
-    <section aria-label="스킬 인벤토리" className={`${styles.panel} ${styles.areaInventory}`} style={{ gap: 16 }}>
+    <section aria-label="스킬 인벤토리" className={styles.panel} style={{ gap: 16 }}>
       <div className={styles.inventoryHead}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={sectionLabel}>INVENTORY</div>

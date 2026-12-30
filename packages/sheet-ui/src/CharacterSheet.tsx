@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Origin, SheetModel } from '@harness-craft/sheet';
+import type { Origin, Quest, SheetModel } from '@harness-craft/sheet';
 
 import { CharacterPanel } from './CharacterPanel';
 import { InventoryPanel } from './InventoryPanel';
 import { PartyPanel } from './PartyPanel';
 import { PassivePanel } from './PassivePanel';
+import { QuestPanel } from './QuestPanel';
 import styles from './sheet.module.css';
 import { StatsPanel } from './StatsPanel';
 import { COLOR, FONT_PIXEL } from './theme';
@@ -25,6 +26,8 @@ export interface CharacterSheetProps {
    * `null` draws no button at all (the shared HTML file, where there is nothing to share from).
    */
   share?: ShareAction | null;
+  /** What to do next, for the owner only. Omit in shared files. */
+  quests?: readonly Quest[];
 }
 
 /** Where someone who was sent a sheet can make their own. */
@@ -72,7 +75,7 @@ function Scanlines() {
 }
 
 /** Pure display of a SheetModel. Shared by /preview, the shared HTML file and the future public /@handle page. */
-export function CharacterSheet({ model, scanlines = false, share }: CharacterSheetProps) {
+export function CharacterSheet({ model, scanlines = false, share, quests = [] }: CharacterSheetProps) {
   return (
     <div className={styles.root}>
       {scanlines && <Scanlines />}
@@ -98,7 +101,10 @@ export function CharacterSheet({ model, scanlines = false, share }: CharacterShe
 
         <div className={styles.main}>
           <CharacterPanel model={model} />
-          <InventoryPanel shown={model.skills.shown} total={model.skills.total} />
+          <div className={styles.areaInventory}>
+            <InventoryPanel shown={model.skills.shown} total={model.skills.total} />
+            {quests.length > 0 && <QuestPanel quests={quests} />}
+          </div>
           <div className={styles.areaSide}>
             <StatsPanel stats={model.stats} total={model.statTotal} />
             <PassivePanel passives={model.passives} />

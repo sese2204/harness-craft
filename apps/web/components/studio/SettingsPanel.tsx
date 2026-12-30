@@ -12,9 +12,11 @@ interface Props {
   groups: readonly HideGroup[];
   onChange: (patch: Partial<PublishSettings>) => void;
   onReset: () => void;
+  /** The record has no MCP names in it, so there is nothing to show. */
+  mcpLocked: boolean;
 }
 
-export function SettingsPanel({ settings, groups, onChange, onReset }: Props) {
+export function SettingsPanel({ settings, groups, onChange, onReset, mcpLocked }: Props) {
   const nameId = useId();
   const name = validateShareName(settings.handle);
   const hidden = new Set(settings.hidden);
@@ -40,8 +42,8 @@ export function SettingsPanel({ settings, groups, onChange, onReset }: Props) {
         {!name.ok && <p id={`${nameId}-error`} className={styles.fieldError}>{name.error}</p>}
       </div>
       <label className={styles.check}>
-        <input type="checkbox" checked={settings.mcpNames} onChange={(e) => onChange({ mcpNames: e.target.checked })} />
-        <span>MCP 이름 보이기<small>회사 이름이 들어 있는지 먼저 확인하세요</small></span>
+        <input type="checkbox" checked={settings.mcpNames} disabled={mcpLocked} onChange={(e) => onChange({ mcpNames: e.target.checked })} />
+        <span>MCP 이름 보이기<small>{mcpLocked ? '터미널에서 바로 열면 이름을 빼고 가져옵니다. 보이려면 harness-profile.json 을 여세요' : '회사 이름이 들어 있는지 먼저 확인하세요'}</small></span>
       </label>
       <label className={styles.check}>
         <input type="checkbox" checked={settings.plan} onChange={(e) => onChange({ plan: e.target.checked })} />
