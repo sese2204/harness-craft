@@ -156,7 +156,7 @@ export function Studio() {
       {saved && (
         <>
           <p>{saved} 획득! 지나가던 모험가님, 별 하나만 던져주세요</p>
-          <StarLink label="옛다, 별" />
+          <StarLink label="옜다, 별" />
         </>
       )}
     </div>
