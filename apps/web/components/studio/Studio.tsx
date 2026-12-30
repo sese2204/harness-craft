@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { DEFAULT_VISIBILITY, parseProfile, toSheet, type HarnessProfile, type ParseResult } from '@harness-craft/sheet';
 import { CharacterSheet } from '@harness-craft/sheet-ui';
 import { readmeLine, validateShareName } from 'harness-craft/src/shareFormat.ts';
@@ -77,8 +77,9 @@ export function Studio() {
   const fileId = useId();
   const [loaded, setLoaded] = useState<Loaded>({ profile: SAMPLE_PROFILE, name: null });
   const [settings, setSettings] = useState<PublishSettings>(DEFAULT_SETTINGS);
-  const [view, setView] = useState<'card' | 'sheet'>('card');
+  const [view, setView] = useState<'sheet' | 'card'>('sheet');
   const [summonKey, setSummonKey] = useState(0);
+  const summoned = useRef(false);
   const [loadErrors, setLoadErrors] = useState<string[] | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,8 +103,9 @@ export function Studio() {
     // What was hidden last time stays hidden; showing MCP names has to be chosen again.
     setSettings(loadSettings());
     setLoadErrors(null);
-    setView('card');
-    setSummonKey((k) => k + 1);
+    setView('sheet');
+    summoned.current = false;
+    setSaved(null);
   }, []);
 
   const openFile = async (file: File) => {
@@ -130,6 +132,22 @@ export function Studio() {
     // Playing with the sample must not overwrite the choices for the real file.
     if (loaded.name) storeSettings(next);
   };
+
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const show = (next: 'sheet' | 'card') => {
+    setView(next);
+    setSaved(null);
+    // The first look at the card is a summon; coming back to it is not.
+    if (next !== 'card') return;
+    setSummonKey(summoned.current ? 0 : 1);
+    summoned.current = true;
+  };
+  useEffect(() => {
+    // The page changes as if it were a new one, so start it at its title. Not on arrival, when nothing was pressed yet.
+    if (!loaded.name) return;
+    titleRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [view, loaded]);
 
   const save = async (make: (p: Publication) => Promise<Blob>, fileName: string) => {
     setBusy(true);
@@ -162,6 +180,8 @@ export function Studio() {
     </div>
   );
 
+  const panel = <SettingsPanel settings={settings} groups={groups} onChange={(patch) => change({ ...settings, ...patch })} onReset={() => change(DEFAULT_SETTINGS)} />;
+
   return (
     <div
       className={styles.studio}
@@ -175,110 +195,113 @@ export function Studio() {
       }}
       onDrop={drop}
     >
-      <section className={styles.loader} aria-label="기록 불러오기">
-        <div className={styles.loaderMain}>
-          <label htmlFor={fileId} className={styles.fileButton}>파일 열기</label>
-          <input
-            id={fileId}
-            type="file"
-            accept=".json,application/json"
-            className="visually-hidden"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              const file = e.target.files?.[0];
-              if (file) void openFile(file);
-              e.target.value = '';
-            }}
-          />
-          <p className={styles.status} aria-live="polite">
-            {loaded.name ? (
-              <>
-                <strong>{loaded.name}</strong>{' '}
-                <button
-                  type="button"
-                  className={styles.linkButton}
-                  onClick={() => {
-                    setLoaded({ profile: SAMPLE_PROFILE, name: null });
-                    setSettings(DEFAULT_SETTINGS);
-                    setSummonKey(0);
-                  }}
-                >
-                  샘플로 되돌리기
-                </button>
-              </>
-            ) : (
-              <>
-                <span className={styles.badge}>샘플</span> 내 기록을 열거나, 끌어다 놓거나, 붙여 넣으세요
-              </>
-            )}
-          </p>
-          <p className={styles.privacy}>기록은 브라우저 밖으로 나가지 않습니다</p>
-        </div>
-        {!loaded.name && (
-          <div className={styles.howto}>
-            <div>
-              <p>터미널에서 실행하면 <code>harness-profile.json</code> 이 생깁니다</p>
-              <CopyLine text={COMMAND} label="명령" />
-            </div>
-            <div>
-              <p>맥에서는 파일 없이 복사한 뒤 여기서 ⌘V</p>
-              <CopyLine text={COPY_COMMAND} label="맥용 명령" />
-            </div>
-          </div>
-        )}
-      </section>
+      <input
+        id={fileId}
+        type="file"
+        accept=".json,application/json"
+        className="visually-hidden"
+        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+          const file = e.target.files?.[0];
+          if (file) void openFile(file);
+          e.target.value = '';
+        }}
+      />
 
       {loadErrors && (
         <div role="alert" className={styles.error}>
-          <p>이 기록으로는 카드를 그릴 수 없습니다. <code>{COMMAND}</code> 가 만든 파일인지 확인해 주세요.</p>
+          <p>이 기록으로는 캐릭터를 만들 수 없습니다. <code>{COMMAND}</code> 가 만든 파일인지 확인해 주세요.</p>
           <ul>{loadErrors.map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
       )}
       {exportError && <div role="alert" className={styles.error}><p>{exportError}</p></div>}
 
-      <div className={styles.views} role="group" aria-label="보기">
-        <button type="button" aria-pressed={view === 'card'} onClick={() => setView('card')}>프로필 카드</button>
-        <button type="button" aria-pressed={view === 'sheet'} onClick={() => setView('sheet')}>전체 시트</button>
-      </div>
+      {!loaded.name ? (
+        <>
+          <section className={styles.start} aria-label="시작하기">
+            <h2 className={styles.title}>내 캐릭터 만들기</h2>
+            <ol className={styles.startSteps}>
+              <li>
+                <h3><span className={styles.no}>1</span>터미널에서 실행하세요</h3>
+                <CopyLine text={COMMAND} label="명령" />
+                <p className={styles.hint}>실행한 폴더에 <code>harness-profile.json</code> 파일이 생깁니다.</p>
+              </li>
+              <li>
+                <h3><span className={styles.no}>2</span>생긴 파일을 여기에 놓으세요</h3>
+                <label htmlFor={fileId} className={styles.drop}>
+                  <span className={styles.fileButton}>파일 고르기</span>
+                  <span>또는 끌어다 놓기</span>
+                </label>
+                <p className={styles.privacy}>기록은 브라우저 밖으로 나가지 않습니다</p>
+              </li>
+            </ol>
+            <details className={styles.alternative}>
+              <summary>맥이라면 파일 없이 붙여 넣기</summary>
+              <CopyLine text={COPY_COMMAND} label="맥용 명령" />
+              <p className={styles.hint}>실행하면 기록이 복사됩니다. 이 화면에서 ⌘V 를 누르세요.</p>
+            </details>
+          </section>
+          <section className={styles.sample} aria-label="예시">
+            <p className={styles.sampleTitle}><span className={styles.badge}>예시</span> 이런 캐릭터 시트가 나옵니다</p>
+            <CharacterSheet model={model} scanlines={false} share={null} />
+          </section>
+        </>
+      ) : (
+        <>
+          <div className={styles.head}>
+            <div>
+              {view === 'card' && <button type="button" className={styles.linkButton} onClick={() => show('sheet')}>◂ 전체 시트로</button>}
+              <h2 ref={titleRef} tabIndex={-1} className={styles.title}>{view === 'sheet' ? '내 캐릭터 시트' : 'GitHub 프로필 카드'}</h2>
+            </div>
+            <p className={styles.source}>
+              {loaded.name} · <label htmlFor={fileId} className={styles.fileLink}>다른 기록 열기</label>
+            </p>
+          </div>
 
-      <div className={styles.layout} data-view={view}>
-        <div className={styles.preview}>
-          {view === 'card' ? (
-            <>
-              <CardStage src={cardUrl} alt={`@${model.handle} 카드, 레벨 ${model.level.level}`} rank={model.hero.rank} summonKey={summonKey} />
-              <div className={styles.actions}>
-                <button type="button" className={styles.primary} disabled={busy} onClick={() => void save(cardSvg, 'harness-card.svg')}>움직이는 SVG 받기</button>
-                <button type="button" className={styles.secondary} disabled={busy} onClick={() => void save(cardPng, 'harness-card.png')}>PNG 받기</button>
-                <button type="button" className={styles.secondary} onClick={() => setSummonKey((k) => k + 1)}>소환 다시 보기</button>
-              </div>
-              {savedNote}
-              <div className={styles.readme}>
-                <h2>GitHub 프로필에 걸기</h2>
-                <ol>
-                  <li>움직이는 SVG 를 받습니다.</li>
-                  <li>내 아이디와 이름이 같은 저장소의 README.md 옆에 파일을 올립니다.</li>
-                  <li>README.md 에 이 줄을 넣습니다.</li>
-                </ol>
-                <CopyLine text={README_LINE} label="README 줄" />
-              </div>
-            </>
-          ) : (
+          {view === 'sheet' ? (
             <>
               <div className={styles.actions}>
-                <button type="button" className={styles.primary} disabled={busy} onClick={() => void save(sheetHtml, 'harness-sheet.html')}>시트 HTML 받기</button>
-                <span className={styles.hint}>혼자 열리는 파일 한 장입니다. 그대로 보내면 됩니다.</span>
+                <button type="button" className={styles.primary} disabled={busy} onClick={() => void save(sheetHtml, 'harness-sheet.html')}>시트 저장하기</button>
+                <button type="button" className={styles.secondary} onClick={() => show('card')}>GitHub 프로필 카드 소환하기 ▸</button>
               </div>
               {savedNote}
+              <details className={styles.settings}>
+                <summary>
+                  이름·공개 설정 <span>@{model.handle} · {hidden.length > 0 ? `${hidden.length}개 숨김` : '숨긴 이름 없음'} · MCP 이름 {mcpNames ? '보임' : '가림'}</span>
+                </summary>
+                {panel}
+              </details>
               <CharacterSheet model={model} scanlines={false} share={null} />
             </>
+          ) : (
+            <div className={styles.layout}>
+              <div className={styles.preview}>
+                <CardStage src={cardUrl} alt={`@${model.handle} 카드, 레벨 ${model.level.level}`} rank={model.hero.rank} summonKey={summonKey} />
+                <div className={styles.actions}>
+                  <button type="button" className={styles.primary} disabled={busy} onClick={() => void save(cardSvg, 'harness-card.svg')}>카드 저장하기</button>
+                  <button type="button" className={styles.linkButton} disabled={busy} onClick={() => void save(cardPng, 'harness-card.png')}>멈춘 그림(PNG)으로 저장</button>
+                  <button type="button" className={styles.linkButton} onClick={() => setSummonKey((k) => k + 1)}>다시 소환</button>
+                </div>
+                {savedNote}
+                <div className={styles.readme}>
+                  <h3>GitHub 프로필에 거는 법</h3>
+                  <ol>
+                    <li>위에서 카드를 저장합니다.</li>
+                    <li>내 아이디와 이름이 같은 저장소의 README.md 옆에 파일을 올립니다.</li>
+                    <li>README.md 에 이 줄을 넣습니다.</li>
+                  </ol>
+                  <CopyLine text={README_LINE} label="README 줄" />
+                </div>
+              </div>
+              {panel}
+            </div>
           )}
-        </div>
-        <SettingsPanel settings={settings} groups={groups} onChange={(patch) => change({ ...settings, ...patch })} onReset={() => change(DEFAULT_SETTINGS)} />
-      </div>
 
-      <details className={styles.raw}>
-        <summary>파일에 담기는 내용 그대로 보기</summary>
-        <pre tabIndex={0}>{JSON.stringify(publication, null, 2)}</pre>
-      </details>
+          <details className={styles.raw}>
+            <summary>파일에 담기는 내용 그대로 보기</summary>
+            <pre tabIndex={0}>{JSON.stringify(publication, null, 2)}</pre>
+          </details>
+        </>
+      )}
     </div>
   );
 }

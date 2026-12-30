@@ -29,13 +29,13 @@ const STEPS: readonly Step[] = [
   },
   {
     icon: 'scroll',
-    title: '카드 소환',
-    body: '파일을 끌어다 놓으면 카드가 나옵니다. 보여 주기 싫은 스킬은 체크를 끄면 빠집니다. 파일은 브라우저 밖으로 나가지 않습니다.',
+    title: '캐릭터 확인',
+    body: '파일을 끌어다 놓으면 전체 시트가 나옵니다. 보여 주기 싫은 스킬은 체크를 끄면 빠집니다. 파일은 브라우저 밖으로 나가지 않습니다.',
   },
   {
     icon: 'shield',
     title: 'GitHub 에 자랑',
-    body: '움직이는 SVG 를 프로필 README 에 넣습니다. 전체 시트 HTML 과 PNG 도 받을 수 있습니다.',
+    body: '프로필 카드를 소환해 README 에 겁니다. 전체 시트는 파일 한 장으로 저장해 보낼 수 있습니다.',
   },
 ];
 
@@ -53,7 +53,7 @@ export default function HomePage() {
         </p>
         <CardStage src={asset('/generated/card-sample.svg')} alt="예시 카드: 레벨 41 숙련 마법사, 스킬과 서브에이전트 이름이 적혀 있음" rank="숙련" summonKey={1} />
         <Link href="/preview" className={styles.cta}>
-          내 카드 만들기 ▸
+          내 캐릭터 만들기 ▸
         </Link>
         <ol className={styles.steps}>
           {STEPS.map((step, i) => (
