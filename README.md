@@ -11,6 +11,8 @@
 
 ## GitHub 프로필에 넣기
 
+> `card` 명령은 0.1.5 부터 쓸 수 있다(2027년 1월 초 배포 예정). 그 전에는 위의 웹에서 만든다.
+
 ```bash
 npx harness-craft card --name <닉네임>
 # → ./harness-card.svg  (움직이는 SVG)
