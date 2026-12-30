@@ -2,6 +2,7 @@
 import { DEFAULT_VISIBILITY, toSheet } from '@harness-craft/sheet';
 import { fillShareTemplate } from 'harness-craft/src/shareFormat.ts';
 
+import { asset } from './asset.ts';
 import type { Publication } from './publication.ts';
 
 const CARD_W = 840;
@@ -10,7 +11,7 @@ const CARD_H = 400;
 const PNG_SCALE = 2;
 
 async function fetchAsset(name: string): Promise<Response> {
-  const res = await fetch(`/generated/${name}`);
+  const res = await fetch(asset(`/generated/${name}`));
   if (!res.ok) throw new Error(`${name} 을 불러오지 못했습니다 (${res.status}).`);
   return res;
 }
@@ -32,8 +33,8 @@ async function createRenderer(): Promise<Renderer> {
     fetchBase64('press-start-2p.woff2'),
     fetchBase64('neodgm.woff2'),
   ]);
-  return ({ handle, mcpNames, profile }, still) =>
-    renderCardSvg({ model: toSheet(profile, { ...DEFAULT_VISIBILITY, handle }), names: mcpNames, fonts: { pressStart, neodgm }, still });
+  return ({ handle, mcpNames, featured, profile }, still) =>
+    renderCardSvg({ model: toSheet(profile, { ...DEFAULT_VISIBILITY, handle, featured }), names: mcpNames, fonts: { pressStart, neodgm }, still });
 }
 
 /** Loads the fonts and React's string renderer once; a failed load is tried again on the next call. */
@@ -70,9 +71,9 @@ export async function cardPng(publication: Publication): Promise<Blob> {
   }
 }
 
-export async function sheetHtml({ handle, profile }: Publication): Promise<Blob> {
+export async function sheetHtml({ handle, featured, profile }: Publication): Promise<Blob> {
   const template = await (await fetchAsset('share-template.txt')).text();
-  return new Blob([fillShareTemplate(template, { handle, profile })], { type: 'text/html' });
+  return new Blob([fillShareTemplate(template, { handle, profile, featured })], { type: 'text/html' });
 }
 
 export function download(blob: Blob, fileName: string): void {

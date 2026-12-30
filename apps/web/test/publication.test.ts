@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { DEFAULT_VISIBILITY, parseProfile, toSheet, type HarnessProfile } from '@harness-craft/sheet';
 
 import { DEFAULT_SETTINGS, buildPublication, hideGroups } from '../lib/publication.ts';
+import { formatSettings, parseSettings } from '../lib/savedSettings.ts';
 
 const parsed = parseProfile(JSON.parse(readFileSync(new URL('../data/sample-profile.json', import.meta.url), 'utf8')));
 if (!parsed.ok) throw new Error(parsed.errors.join(', '));
@@ -52,9 +53,26 @@ test('hidden items and the plan are gone from the data, and the input is not mod
   const groups = hideGroups(profile);
   const names = groups.flatMap((g) => g.items.slice(0, 1).map((i) => i.name));
   assert.equal(names.length, 4);
-  const pub = buildPublication(profile, { handle: 'me', hidden: names, mcpNames: true, plan: false });
+  const pub = buildPublication(profile, { handle: 'me', hidden: names, featured: [], mcpNames: true, plan: false });
   const left = hideGroups(pub.profile).flatMap((g) => g.items.map((i) => i.name));
   for (const name of names) assert.equal(left.includes(name), false, name);
   assert.equal(sheet(pub.profile).stage, null);
   assert.equal(JSON.stringify(profile), before);
+});
+
+test('a featured skill leads the sheet, but not when it is hidden', () => {
+  const skills = hideGroups(SAMPLE)[0]!.items.map((i) => i.name);
+  const last = skills.at(-1)!;
+  const shown = buildPublication(SAMPLE, { ...DEFAULT_SETTINGS, featured: [last] });
+  assert.deepEqual(shown.featured, [last]);
+  const first = toSheet(shown.profile, { ...DEFAULT_VISIBILITY, featured: shown.featured }).skills.shown[0];
+  assert.deepEqual([first?.name, first?.featured], [last, true]);
+  const hidden = buildPublication(SAMPLE, { ...DEFAULT_SETTINGS, featured: [last], hidden: [last] });
+  assert.equal(JSON.stringify(hidden).includes(`"${last}"`), false);
+});
+
+test('saved settings come back without the MCP choice, and broken ones are ignored', () => {
+  const settings = { handle: 'me', hidden: ['a'], featured: ['b'], mcpNames: true, plan: false };
+  assert.deepEqual(parseSettings(formatSettings(settings)), { ...settings, mcpNames: false });
+  for (const text of [null, '{', '3']) assert.deepEqual(parseSettings(text), DEFAULT_SETTINGS);
 });

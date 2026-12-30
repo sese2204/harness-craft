@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, type DragEvent } from 'react';
 import { DEFAULT_VISIBILITY, parseProfile, toSheet, type HarnessProfile, type ParseResult } from '@harness-craft/sheet';
 import { CharacterSheet } from '@harness-craft/sheet-ui';
-import { validateShareName } from 'harness-craft/src/shareFormat.ts';
+import { readmeLine, validateShareName } from 'harness-craft/src/shareFormat.ts';
 
 import sampleJson from '@/data/sample-profile.json';
 import { cardPng, cardSvg, download, sheetHtml } from '@/lib/exports';
 import { DEFAULT_SETTINGS, buildPublication, hideGroups, type Publication, type PublishSettings } from '@/lib/publication';
+import { loadSettings, storeSettings } from '@/lib/savedSettings';
 import { parseProfileText, readProfileFile } from '@/lib/readProfile';
 
 import { CardStage } from './CardStage';
@@ -23,7 +24,7 @@ function loadSample(): HarnessProfile {
 const SAMPLE_PROFILE = loadSample();
 const COMMAND = 'npx harness-craft';
 const COPY_COMMAND = 'npx harness-craft --json | pbcopy';
-const README_LINE = '<img src="./harness-card.svg" alt="harness-craft card" width="840">';
+const README_LINE = readmeLine('harness-card.svg');
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
@@ -83,9 +84,9 @@ export function Studio() {
 
   const checkedName = validateShareName(settings.handle);
   const handle = checkedName.ok ? checkedName.name : DEFAULT_SETTINGS.handle;
-  const { hidden, mcpNames, plan } = settings;
-  const publication = useMemo(() => buildPublication(loaded.profile, { handle, hidden, mcpNames, plan }), [loaded.profile, handle, hidden, mcpNames, plan]);
-  const model = useMemo(() => toSheet(publication.profile, { ...DEFAULT_VISIBILITY, handle }), [publication, handle]);
+  const { hidden, featured, mcpNames, plan } = settings;
+  const publication = useMemo(() => buildPublication(loaded.profile, { handle, hidden, featured, mcpNames, plan }), [loaded.profile, handle, hidden, featured, mcpNames, plan]);
+  const model = useMemo(() => toSheet(publication.profile, { ...DEFAULT_VISIBILITY, handle, featured: publication.featured }), [publication, handle]);
   const groups = useMemo(() => hideGroups(loaded.profile), [loaded.profile]);
   const cardUrl = useCardUrl(publication, setExportError);
 
@@ -95,8 +96,8 @@ export function Studio() {
       return;
     }
     setLoaded({ profile: result.profile, name });
-    // Another person's file must not inherit what was hidden or shown for the last one.
-    setSettings((s) => ({ ...DEFAULT_SETTINGS, handle: s.handle }));
+    // What was hidden last time stays hidden; showing MCP names has to be chosen again.
+    setSettings(loadSettings());
     setLoadErrors(null);
     setView('card');
     setSummonKey((k) => k + 1);
@@ -120,6 +121,12 @@ export function Studio() {
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [accept]);
+
+  const change = (next: PublishSettings) => {
+    setSettings(next);
+    // Playing with the sample must not overwrite the choices for the real file.
+    if (loaded.name) storeSettings(next);
+  };
 
   const save = async (make: (p: Publication) => Promise<Blob>, fileName: string) => {
     setBusy(true);
@@ -248,7 +255,7 @@ export function Studio() {
             </>
           )}
         </div>
-        <SettingsPanel settings={settings} groups={groups} onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} />
+        <SettingsPanel settings={settings} groups={groups} onChange={(patch) => change({ ...settings, ...patch })} onReset={() => change(DEFAULT_SETTINGS)} />
       </div>
 
       <details className={styles.raw}>

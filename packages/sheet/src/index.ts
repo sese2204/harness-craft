@@ -69,7 +69,7 @@ export function toSheet(profile: HarnessProfile, visibility: Visibility): SheetM
     title: titleFor(stats),
     equipSummary: `MCP 장비 ${equipped}/${EQUIP_SLOTS.length} 장착 · 스킬 ${merged.skills.length}개 보유`,
     equipment,
-    skills: { shown: buildInventory(merged.skills, showDescriptions), total: merged.skills.length },
+    skills: { shown: buildInventory(merged.skills, showDescriptions, visibility.featured), total: merged.skills.length },
     party: { members: buildParty(merged.agents, showDescriptions), total: merged.agents.length },
     passives: buildPassives(merged.hooks),
     stats,

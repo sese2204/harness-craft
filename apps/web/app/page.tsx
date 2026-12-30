@@ -6,6 +6,8 @@ import { PixelIcon } from '@harness-craft/sheet-ui/pixel';
 
 import { CardStage } from '@/components/studio/CardStage';
 
+import { asset } from '@/lib/asset';
+
 import styles from './landing.module.css';
 
 interface Step {
@@ -47,7 +49,7 @@ export default function HomePage() {
         <p className={styles.lead}>
           직접 만든 스킬을 캐릭터가 외치며 싸웁니다. 서브에이전트는 파티가 되고, 쓴 만큼 레벨이 오릅니다.
         </p>
-        <CardStage src="/generated/card-sample.svg" alt="예시 카드: 레벨 41 숙련 마법사, 스킬과 서브에이전트 이름이 적혀 있음" rank="숙련" summonKey={1} />
+        <CardStage src={asset('/generated/card-sample.svg')} alt="예시 카드: 레벨 41 숙련 마법사, 스킬과 서브에이전트 이름이 적혀 있음" rank="숙련" summonKey={1} />
         <Link href="/preview" className={styles.cta}>
           내 카드 만들기 ▸
         </Link>

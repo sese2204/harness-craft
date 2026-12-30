@@ -34,7 +34,7 @@ test('card writes a self-contained SVG and prints the README line', () =>
     // GitHub shows it through <img>: scripts and outside resources would not run or load.
     assert.equal(/<script|<foreignObject|\bon\w+=|(?:href|src)=|url\((?!data:|#)/i.test(svg), false);
     assert.ok(Buffer.byteLength(svg) < 200 * 1024, `${Buffer.byteLength(svg)} bytes`);
-    assert.match(r.stderr, /<img src="\.\/harness-card\.svg"/);
+    assert.match(r.stderr, /<a href="https:\/\/github\.com\/sese2204\/harness-craft"><img src="\.\/harness-card\.svg"[^>]*><\/a>/);
   }));
 
 test('skill and agent names are printed, MCP names only with --names, and --hide removes them', () =>
@@ -78,6 +78,5 @@ test('markup in the name is escaped and options of other commands are rejected',
       const bad = run(['card', flag, '--home', home, '--out', 'bad.svg'], home);
       assert.equal(bad.status, 2, flag);
     }
-    assert.equal(run(['share', '--names', '--home', home], home).status, 2);
     assert.equal(existsSync(join(home, 'bad.svg')), false);
   }));

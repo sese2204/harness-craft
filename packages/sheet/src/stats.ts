@@ -63,12 +63,15 @@ export function buildStats(inputs: Readonly<Record<StatKey, number>>): Stat[] {
   return STAT_AXES.map(({ key, name, half }) => ({ key, name, value: score(inputs[key], half), raw: inputs[key] }));
 }
 
-/** Highest stat wins; ties go to the earlier axis. */
+const BEGINNER_TITLE = '새내기 모험가';
+
+/** Highest stat wins; ties go to the earlier axis. Nothing above 0 yet is a beginner. */
 export function titleFor(stats: readonly Stat[]): string {
   let best = 0;
   stats.forEach((s, i) => {
     if (s.value > (stats[best]?.value ?? -1)) best = i;
   });
+  if (!stats.some((s) => s.value > 0)) return BEGINNER_TITLE;
   const key = stats[best]?.key;
   return STAT_AXES.find((a) => a.key === key)?.title ?? (STAT_AXES[0] as AxisDef).title;
 }

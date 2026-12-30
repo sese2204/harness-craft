@@ -1,7 +1,21 @@
 import type { ClaudeCodeSource, CodexSource, HarnessProfile, PiSource } from './types.js';
 
 export const NO_UPLOAD_LINE = '아무것도 업로드하지 않았습니다.';
+export const NOTHING_FOUND_LINE =
+  '이 컴퓨터에서 Claude Code·Codex·Pi 를 찾지 못해 빈 캐릭터로 만들었습니다. 하나라도 쓴 뒤에 다시 실행하세요.';
 const MAX_WARNINGS_SHOWN = 10;
+
+export const foundNothing = (profile: HarnessProfile): boolean => !profile.claudeCode && !profile.codex && !profile.pi;
+
+/** Which `--feature` skills lead, and which names matched no skill in the file (mistyped or hidden). */
+export function featuredLines(wanted: readonly string[], featured: readonly string[]): string[] {
+  const found = new Set(featured.map((n) => n.toLowerCase()));
+  const missing = wanted.filter((w) => !found.has(w.toLowerCase()));
+  return [
+    ...(featured.length > 0 ? [`대표 스킬: ${featured.join(' · ')}`] : []),
+    ...(missing.length > 0 ? [`대표 스킬을 찾지 못함: ${missing.join(', ')} (이름이 다르거나 숨긴 스킬)`] : []),
+  ];
+}
 
 function planName(plan: string): string {
   return plan.charAt(0).toUpperCase() + plan.slice(1);

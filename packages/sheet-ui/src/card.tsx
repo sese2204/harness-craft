@@ -277,7 +277,7 @@ function clip(text: string, max: number): string {
 
 const SKILLS_SHOWN = 8;
 
-/** Two columns of the most used skills, by name: the part of the harness its owner made. */
+/** Two columns of skills by name, the owner's picks (starred) before the most used: the part of the harness its owner made. */
 function Skills({ model, rowH }: { model: SheetModel; rowH: number }) {
   const shown = model.skills.shown.slice(0, SKILLS_SHOWN);
   return (
@@ -297,6 +297,11 @@ function Skills({ model, rowH }: { model: SheetModel; rowH: number }) {
             <g transform={`translate(${x + 4} ${y + 4}) scale(2)`}>
               <Pixels rows={ICONS[skill.icon]} pal={PAL} />
             </g>
+            {skill.featured && (
+              <g transform={`translate(${x + 17} ${y - 3})`}>
+                <Pixels rows={ICONS.star} pal={PAL} />
+              </g>
+            )}
             <text className="kr" x={x + 31} y={y + 17} fontSize={14} fill={COLOR.text}>{clip(skill.name, 21)}</text>
             {skill.uses > 0 && <text className="kr" x={x + 224} y={y + 17} fontSize={12} fill={color} textAnchor="end">{formatCompact(skill.uses)}</text>}
           </g>
@@ -350,7 +355,7 @@ export interface ProfileCardProps {
 
 export function ProfileCard({ model, names, fontCss, still = false }: ProfileCardProps) {
   const { level, mana } = model;
-  const sources = model.sources.map((s) => SOURCE_NAME[s]).join(' · ');
+  const footer = [...model.sources.map((s) => SOURCE_NAME[s]), `스킬 ${model.skills.total}`, `파티 ${model.party.total}`].join(' · ');
   const mcp = names ? model.equipment.flatMap((s) => (s.item ? [s.item.name] : [])).join(' · ') : '';
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={CARD_W} height={CARD_H} viewBox={`0 0 ${CARD_W} ${CARD_H}`} role="img" shapeRendering="crispEdges">
@@ -373,7 +378,7 @@ export function ProfileCard({ model, names, fontCss, still = false }: ProfileCar
       <Stats model={model} />
       <Skills model={model} rowH={mcp ? 29 : 32} />
       {mcp && <text className="kr" x={INFO.x} y={365} fontSize={12} fill={COLOR.soft}>{clip(`MCP  ${mcp}`, 76)}</text>}
-      <text className="kr" x={INFO.x} y={382} fontSize={12} fill={COLOR.dim}>{`${sources} · 스킬 ${model.skills.total} · 파티 ${model.party.total}`}</text>
+      <text className="kr" x={INFO.x} y={382} fontSize={12} fill={COLOR.dim}>{footer}</text>
       <text className="kr" x={INFO.x + INFO.w} y={382} fontSize={12} fill={COLOR.dim} textAnchor="end">{`harness-craft · ${model.updatedAt}`}</text>
       {model.hero.rank === '각성' && <path className="shine" d={`M0 0h50l-70 ${CARD_H}h-50z`} fill="#fff" />}
       <Frame rank={model.hero.rank} />

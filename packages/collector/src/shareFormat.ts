@@ -33,6 +33,21 @@ export function validateShareName(raw: string): ShareNameResult {
 export interface ShareData {
   handle: string;
   profile: HarnessProfile;
+  /** Skills drawn first, in this order. Files made before 0.1.5 have none. */
+  featured?: readonly string[];
+}
+
+export const REPO_URL = 'https://github.com/sese2204/harness-craft';
+
+/** The README line for a card next to it. The link lets a visitor find out how to make one. */
+export function readmeLine(fileName: string): string {
+  return `<a href="${REPO_URL}"><img src="./${encodeURIComponent(fileName)}" alt="harness-craft card" width="840"></a>`;
+}
+
+/** The skills of `wanted` that are in the profile, spelled as there, so a hidden name never comes back through this list. */
+export function featuredSkills(profile: HarnessProfile, wanted: readonly string[]): string[] {
+  const names = [profile.claudeCode, profile.codex, profile.pi].flatMap((t) => t?.skills.map((s) => s.name) ?? []);
+  return [...new Set(wanted.flatMap((w) => names.find((n) => n === w) ?? names.find((n) => n.toLowerCase() === w.toLowerCase()) ?? []))];
 }
 
 /** Input of the README card renderer (share/card.tsx). */

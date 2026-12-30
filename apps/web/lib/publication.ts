@@ -2,12 +2,16 @@
 // choose to show already taken out (docs/web-spec.md). Drawing and exporting never touch the original file again.
 import type { HarnessProfile } from '@harness-craft/sheet';
 import { mcpIcon } from '@harness-craft/sheet';
+import { hideMcpNames, mapTools } from 'harness-craft/src/mcpAlias.ts';
+import { featuredSkills } from 'harness-craft/src/shareFormat.ts';
 import { prepareShareProfile } from 'harness-craft/src/shareProfile.ts';
 
 export interface PublishSettings {
   handle: string;
   /** Item names to leave out, in any list. */
   hidden: readonly string[];
+  /** Skills to lead with, in the order they were picked. */
+  featured: readonly string[];
   /** Off by default: MCP server names often carry a company name. */
   mcpNames: boolean;
   /** Subscription plan, drawn as the stage behind the hero. */
@@ -18,51 +22,11 @@ export interface Publication {
   version: 1;
   handle: string;
   mcpNames: boolean;
+  featured: string[];
   profile: HarnessProfile;
 }
 
-export const DEFAULT_SETTINGS: PublishSettings = { handle: 'player', hidden: [], mcpNames: false, plan: true };
-
-const ALIAS = '비공개';
-
-/** One alias per server name. Numbers are skipped until the alias draws the same icon, so the hero's gear does not change. */
-function mcpAliases(names: Iterable<string>): Map<string, string> {
-  const aliases = new Map<string, string>();
-  const used = new Set<string>();
-  for (const name of names) {
-    if (aliases.has(name)) continue;
-    let n = 1;
-    while (used.has(`${ALIAS}-${n}`) || mcpIcon(`${ALIAS}-${n}`) !== mcpIcon(name)) n += 1;
-    const alias = `${ALIAS}-${n}`;
-    used.add(alias);
-    aliases.set(name, alias);
-  }
-  return aliases;
-}
-
-type Tool = NonNullable<HarnessProfile['claudeCode'] | HarnessProfile['codex'] | HarnessProfile['pi']>;
-
-function mapTools(profile: HarnessProfile, map: <T extends Tool>(tool: T) => T): HarnessProfile {
-  return {
-    ...profile,
-    claudeCode: profile.claudeCode && map(profile.claudeCode),
-    codex: profile.codex && map(profile.codex),
-    ...(profile.pi !== undefined ? { pi: profile.pi && map(profile.pi) } : {}),
-  };
-}
-
-function hideMcpNames(profile: HarnessProfile): HarnessProfile {
-  const tools = [profile.claudeCode, profile.codex, profile.pi].filter((t) => t != null);
-  const aliases = mcpAliases(tools.flatMap((t) => t.mcpServers.map((s) => s.name)));
-  // An unknown name (an agent may list a server that is not configured) is dropped, never passed through.
-  const rename = (names: readonly string[]) => names.flatMap((n) => aliases.get(n) ?? []);
-  return mapTools(profile, (tool) => ({
-    ...tool,
-    mcpServers: tool.mcpServers.map((s) => ({ ...s, name: aliases.get(s.name) ?? ALIAS })),
-    skills: tool.skills.map((s) => (s.refs ? { ...s, refs: { ...s.refs, mcp: rename(s.refs.mcp) } } : s)),
-    ...('agents' in tool && tool.agents ? { agents: tool.agents.map((a) => ({ ...a, mcpServers: rename(a.mcpServers) })) } : {}),
-  }));
-}
+export const DEFAULT_SETTINGS: PublishSettings = { handle: 'player', hidden: [], featured: [], mcpNames: false, plan: true };
 
 export function buildPublication(profile: HarnessProfile, settings: PublishSettings): Publication {
   const shared = prepareShareProfile(profile, { hide: settings.hidden, descriptions: false }).profile;
@@ -73,7 +37,9 @@ export function buildPublication(profile: HarnessProfile, settings: PublishSetti
     version: 1,
     handle: settings.handle,
     mcpNames: settings.mcpNames,
-    profile: settings.mcpNames ? planned : hideMcpNames(planned),
+    // Only names still in the list: a hidden skill must not come back through this one.
+    featured: featuredSkills(planned, settings.featured),
+    profile: settings.mcpNames ? planned : hideMcpNames(planned, mcpIcon),
   };
 }
 

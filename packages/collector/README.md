@@ -16,9 +16,13 @@ npx harness-craft share --name <닉네임>
 |---|---|
 | `--name <이름>` | 시트에 보일 이름(닉네임). 한글·이모지도 되고 32자까지. 기본 `player` |
 | `--hide <glob>` | 이름이 맞는 MCP·스킬·에이전트·플러그인·훅을 파일에서 아예 뺀다. `*` 와일드카드, 대소문자 무시, 여러 번 쓸 수 있다 |
+| `--feature <스킬>` | 대표 스킬. 많이 쓴 순서보다 앞에 두고 카드에서 먼저 외친다. 여러 번 쓸 수 있다 |
+| `--names` | MCP 이름을 그대로 적는다. 기본은 `비공개-1` 처럼 가린다 |
 | `--descriptions` | 스킬·에이전트 설명을 넣는다. 기본은 뺀다 |
 | `--out <파일>` | 저장 위치. 기본 `./harness-sheet.html` |
 | `--no-usage` | 대화 기록 집계를 건너뛴다(빠르지만 레벨·사용 횟수가 0) |
+
+이름·숨긴 항목·대표 스킬·`--no-plan` 은 `~/.harness-craft.json` 에 기억해 `share` 와 `card` 가 다음에도 쓴다. 지우려면 `--reset` 을 준다.
 
 회사 도구처럼 보이고 싶지 않은 이름은 `--hide` 로 뺀다. 예: `--hide 'acme-*' --hide internal-wiki`.
 
@@ -29,8 +33,13 @@ npx harness-craft card --name <닉네임>
 # → ./harness-card.svg
 ```
 
-움직이는 SVG 한 장이다. README 옆에 두고 `<img src="./harness-card.svg" alt="harness-craft card" width="840">` 를 넣는다.
-`--hide`·`--out`·`--no-usage`·`--no-plan` 은 위와 같다. 많이 쓴 스킬 8개와 서브에이전트 4개의 이름을 적으니,
+움직이는 SVG 한 장이다. README 옆에 두고 아래 줄을 넣는다.
+
+```html
+<a href="https://github.com/sese2204/harness-craft"><img src="./harness-card.svg" alt="harness-craft card" width="840"></a>
+```
+
+`--descriptions` 를 뺀 옵션은 위와 같다. 많이 쓴 스킬 8개와 서브에이전트 4개의 이름을 적으니,
 공개하면 안 되는 이름은 `--hide` 로 뺀다. MCP 이름은 `--names` 를 줄 때만 적는다.
 구독 등급은 배경 그림으로 드러날 수 있다. 빼려면 `--no-plan` 을 준다.
 

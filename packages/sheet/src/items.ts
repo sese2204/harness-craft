@@ -70,10 +70,14 @@ export function acquiredLabel(sources: readonly Source[]): string {
   return plugin === undefined ? '기본 제공' : `플러그인 ${plugin.slice('plugin:'.length)}`;
 }
 
-export function buildInventory(skills: readonly MergedSkill[], showDescriptions: boolean): SkillCard[] {
-  return sortByCount(skills.map((s) => ({ ...s, count: s.uses })))
+/** Featured skills first, in the owner's order, then the most used. */
+export function buildInventory(skills: readonly MergedSkill[], showDescriptions: boolean, featured: readonly string[] = []): SkillCard[] {
+  const byUse = sortByCount(skills.map((s) => ({ ...s, count: s.uses })));
+  const lead = [...new Set(featured)].flatMap((name) => byUse.find((s) => s.name === name) ?? []);
+  return [...lead, ...byUse.filter((s) => !lead.includes(s))]
     .slice(0, INVENTORY_SIZE)
     .map((s) => ({
+      featured: lead.includes(s),
       name: s.name,
       icon: pickByHash(s.name, ICON_NAMES),
       rarity: rarityFor(s.uses, SKILL_RARITY),

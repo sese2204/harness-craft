@@ -16,6 +16,8 @@ export interface Visibility {
   handle: string;
   showDescriptions: boolean;
   hidden: Readonly<Record<HiddenKind, readonly string[]>>;
+  /** Skills shown before the most used ones, in this order. */
+  featured?: readonly string[] | undefined;
 }
 
 export type EquipSlotId = 'helmet' | 'armor' | 'offhand' | 'weapon' | 'accessory' | 'boots';
@@ -37,6 +39,8 @@ export interface EquipSlot {
 }
 
 export interface SkillCard {
+  /** Picked by the owner to lead. */
+  featured: boolean;
   name: string;
   icon: IconName;
   rarity: Rarity;

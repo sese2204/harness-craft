@@ -59,7 +59,12 @@
 .groups summary, .raw summary { cursor: pointer; font-size: 15px; color: #f3eee2; }
 .groups summary span { color: #a49dc2; }
 .items { list-style: none; margin: 8px 0 0; padding: 0; max-height: 290px; overflow-y: auto; }
-.item { display: flex; align-items: center; gap: 10px; padding: 5px 2px; font-size: 14px; cursor: pointer; }
+.row { display: flex; align-items: center; }
+.star { flex: none; width: 32px; height: 28px; font: inherit; font-size: 16px; line-height: 1; color: #6a6488; background: none; border: 0; cursor: pointer; }
+.star:hover:not(:disabled) { color: #f3eee2; }
+.star[aria-pressed='true']:not(:disabled) { color: #ffc23d; }
+.star:disabled { opacity: .3; cursor: default; }
+.item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px 2px; font-size: 14px; cursor: pointer; }
 .item:hover { background: #2a2440; }
 .itemName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f3eee2; }
 .item:has(input:not(:checked)) .itemName { color: #8680a2; text-decoration: line-through; }

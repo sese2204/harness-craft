@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 
 import { formatCardSummary, writeCard } from './cardCommand.js';
 import { collectProfile, type CollectOptions } from './collect.js';
+import { loadSettings, mergeSettings, NO_SETTINGS, sameSettings, saveSettings, SettingsError, settingsLine, type GivenSettings } from './settings.js';
 import { writeShareSheet, formatShareSummary } from './shareCommand.js';
 import { DEFAULT_SHARE_HANDLE, SHARE_NAME_MAX_LENGTH, validateShareName } from './shareFormat.js';
 import { formatSummary } from './summary.js';
@@ -14,8 +15,8 @@ const DEFAULT_OUT = 'harness-profile.json';
 const DEFAULT_SHARE_OUT = 'harness-sheet.html';
 const DEFAULT_CARD_OUT = 'harness-card.svg';
 const USAGE = `사용법: harness-craft [scan] [--out <file>] [--json] [--no-usage] [--no-plan] [--home <dir>]
-       harness-craft share [--out <file>] [--name <이름>] [--hide <glob>]... [--descriptions] [--no-usage] [--no-plan] [--home <dir>]
-       harness-craft card [--out <file>] [--name <이름>] [--hide <glob>]... [--names] [--no-usage] [--no-plan] [--home <dir>]
+       harness-craft share [--out <file>] [--name <이름>] [--hide <glob>]... [--feature <스킬>]... [--names] [--descriptions] [--reset] [--no-usage] [--no-plan] [--home <dir>]
+       harness-craft card [--out <file>] [--name <이름>] [--hide <glob>]... [--feature <스킬>]... [--names] [--reset] [--no-usage] [--no-plan] [--home <dir>]
 
 scan (기본) — 설정과 사용 기록을 읽어 harness-profile.json 을 만든다
   --out <file>      저장 위치 (기본 ./${DEFAULT_OUT})
@@ -25,12 +26,17 @@ share — 혼자 열리는 캐릭터 시트 HTML 한 장을 만든다
   --out <file>      저장 위치 (기본 ./${DEFAULT_SHARE_OUT})
   --name <이름>     시트에 보일 이름(닉네임). 한글 가능, ${SHARE_NAME_MAX_LENGTH}자까지 (기본 ${DEFAULT_SHARE_HANDLE})
   --hide <glob>     이름이 맞는 MCP·스킬·에이전트·플러그인·명령·훅을 파일에서 뺌 (대소문자 무시, * 가능, 여러 번)
+  --feature <스킬>  대표 스킬. 많이 쓴 순서보다 앞에 두고 카드에서 먼저 외침 (여러 번, 쓴 순서대로)
+  --names           MCP 이름을 적음 (기본은 비공개-1 처럼 가림)
   --descriptions    설명을 파일에 넣음 (기본은 뺌)
 
 card — GitHub README 에 넣는 움직이는 SVG 카드를 만든다
   --out <file>      저장 위치 (기본 ./${DEFAULT_CARD_OUT})
-  --name, --hide    share 와 같음
+  --name, --hide, --feature    share 와 같음
   --names           MCP 이름도 적음 (기본은 스킬·에이전트 이름만)
+
+share·card 는 --name·--hide·--feature·--no-plan 을 ~/.harness-craft.json 에 기억해 다음에도 쓴다
+  --reset           기억한 설정을 지우고 이번에 준 옵션으로 새로 시작함
 
 공통
   --no-usage        대화 기록 집계를 건너뜀 (usage 는 null)
@@ -44,8 +50,9 @@ Pi 설정은 $PI_CODING_AGENT_DIR (없으면 ~/.pi/agent) 에서, 세션은 $PI_
 
 type CommonOptions = { usage: boolean; plan: boolean; home: string; codexHome: string; piAgentDir: string; piSessionDir?: string };
 type ScanOptions = CommonOptions & { command: 'scan'; out: string; json: boolean };
-type ShareCliOptions = CommonOptions & { command: 'share'; out: string; handle: string; hide: string[]; descriptions: boolean };
-type CardCliOptions = CommonOptions & { command: 'card'; out: string; handle: string; hide: string[]; names: boolean };
+type PublishOptions = CommonOptions & { out: string; given: GivenSettings; names: boolean; reset: boolean };
+type ShareCliOptions = PublishOptions & { command: 'share'; descriptions: boolean };
+type CardCliOptions = PublishOptions & { command: 'card' };
 type CliOptions = ScanOptions | ShareCliOptions | CardCliOptions;
 
 class UsageError extends Error {}
@@ -54,8 +61,8 @@ type Command = CliOptions['command'];
 /** Options beyond the common ones, per command. */
 const OWN_OPTIONS = {
   scan: ['json'],
-  share: ['name', 'handle', 'hide', 'descriptions'],
-  card: ['name', 'handle', 'hide', 'names'],
+  share: ['name', 'handle', 'hide', 'feature', 'names', 'reset', 'descriptions'],
+  card: ['name', 'handle', 'hide', 'feature', 'names', 'reset'],
 } as const;
 
 function isCommand(value: string): value is Command {
@@ -77,6 +84,8 @@ function parseCli(argv: readonly string[]): CliOptions | 'help' {
       // Old spelling of --name, kept working but no longer documented.
       handle: { type: 'string' },
       hide: { type: 'string', multiple: true },
+      feature: { type: 'string', multiple: true },
+      reset: { type: 'boolean' },
       descriptions: { type: 'boolean' },
       names: { type: 'boolean' },
       help: { type: 'boolean', short: 'h', default: false },
@@ -103,19 +112,20 @@ function parseCli(argv: readonly string[]): CliOptions | 'help' {
   if (command === 'scan') {
     return { ...common, command, out: resolve(values.out ?? DEFAULT_OUT), json: values.json === true };
   }
-  const handle = shareName(values.name, values.handle);
-  const hide = values.hide ?? [];
-  if (command === 'card') {
-    return { ...common, command, out: resolve(values.out ?? DEFAULT_CARD_OUT), handle, hide, names: values.names === true };
-  }
-  return {
+  const name = shareName(values.name, values.handle);
+  const publish: PublishOptions = {
     ...common,
-    command,
-    out: resolve(values.out ?? DEFAULT_SHARE_OUT),
-    handle,
-    hide,
-    descriptions: values.descriptions === true,
+    out: resolve(values.out ?? (command === 'card' ? DEFAULT_CARD_OUT : DEFAULT_SHARE_OUT)),
+    given: {
+      ...(name !== undefined ? { name } : {}),
+      ...(values.hide ? { hide: values.hide } : {}),
+      ...(values.feature ? { feature: values.feature } : {}),
+      noPlan: values['no-plan'] === true,
+    },
+    names: values.names === true,
+    reset: values.reset === true,
   };
+  return command === 'card' ? { ...publish, command } : { ...publish, command, descriptions: values.descriptions === true };
 }
 
 /** --home pins everything under it (tests, debugging); otherwise $CODEX_HOME, else ~/.codex. */
@@ -132,9 +142,10 @@ function envDirFor(homeFlag: string | undefined, name: string, home: string): st
   return env.startsWith('~/') ? join(home, env.slice(2)) : resolve(env);
 }
 
-/** --name, or its old alias --handle. Both at once is an error. */
-function shareName(name: string | undefined, alias: string | undefined): string {
+/** --name, or its old alias --handle; undefined when neither was given. Both at once is an error. */
+function shareName(name: string | undefined, alias: string | undefined): string | undefined {
   if (name !== undefined && alias !== undefined) throw new UsageError('--name 과 --handle 은 같은 옵션입니다. 하나만 쓰세요.');
+  if (name === undefined && alias === undefined) return undefined;
   const flag = alias !== undefined ? '--handle' : '--name';
   const result = validateShareName(name ?? alias ?? '');
   if (!result.ok) throw new UsageError(`${flag} 값이 올바르지 않습니다: ${result.error}`);
@@ -166,17 +177,23 @@ async function runScan(options: ScanOptions): Promise<number> {
   return 0;
 }
 
-async function runShare(options: ShareCliOptions): Promise<number> {
-  const profile = await collectProfile({ ...collectOptions(options), onProgress: progressReporter });
-  const result = await writeShareSheet(profile, options);
-  process.stderr.write(formatShareSummary(result, options.descriptions, options.plan));
-  return 0;
-}
-
-async function runCard(options: CardCliOptions): Promise<number> {
-  const profile = await collectProfile({ ...collectOptions(options), onProgress: progressReporter });
-  const result = await writeCard(profile, options);
-  process.stderr.write(formatCardSummary(result, options.names, options.plan));
+async function runPublish(options: ShareCliOptions | CardCliOptions): Promise<number> {
+  const saved = options.reset ? NO_SETTINGS : await loadSettings(options.home);
+  const settings = mergeSettings(saved, options.given);
+  const { hide, feature, plan } = settings;
+  const profile = await collectProfile({ ...collectOptions({ ...options, plan }), onProgress: progressReporter });
+  const { out, names } = options;
+  const request = { out, names, hide, feature, handle: settings.name ?? DEFAULT_SHARE_HANDLE };
+  let summary: string;
+  if (options.command === 'card') {
+    summary = formatCardSummary(await writeCard(profile, request), { names, plan, feature });
+  } else {
+    const { descriptions } = options;
+    summary = formatShareSummary(await writeShareSheet(profile, { ...request, descriptions }), { descriptions, names, plan, feature });
+  }
+  if (options.reset || !sameSettings(saved, settings)) await saveSettings(options.home, settings);
+  const remembered = settingsLine(settings);
+  process.stderr.write(`${remembered === null ? '' : `${remembered}\n`}${summary}`);
   return 0;
 }
 
@@ -192,8 +209,7 @@ async function main(argv: readonly string[]): Promise<number> {
     process.stdout.write(USAGE);
     return 0;
   }
-  if (options.command === 'card') return runCard(options);
-  return options.command === 'share' ? runShare(options) : runScan(options);
+  return options.command === 'scan' ? runScan(options) : runPublish(options);
 }
 
 main(process.argv.slice(2)).then(
@@ -201,7 +217,9 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (err: unknown) => {
-    process.stderr.write(`harness-craft 실패: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`);
+    // Something the user can fix needs no stack trace.
+    const detail = err instanceof SettingsError ? err.message : err instanceof Error ? (err.stack ?? err.message) : String(err);
+    process.stderr.write(`harness-craft 실패: ${detail}\n`);
     process.exitCode = 1;
   },
 );

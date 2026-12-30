@@ -27,7 +27,7 @@ function shareData(html: string): ShareData {
 test('share writes one HTML file with the name and the data in place of the placeholder', async () => {
   const { home, cleanup } = await makeHome();
   try {
-    const r = run(['share', '--home', home, '--name', '@sese2204', '--hide', 'REMOTE', '--hide', 'beta'], home);
+    const r = run(['share', '--home', home, '--name', '@sese2204', '--names', '--hide', 'REMOTE', '--hide', 'beta'], home);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, '');
     const out = join(home, 'harness-sheet.html');

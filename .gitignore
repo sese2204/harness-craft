@@ -6,3 +6,4 @@ harness-profile.json
 next-env.d.ts
 apps/web/AGENTS.md
 apps/web/public/generated/
+apps/web/out/

@@ -58,6 +58,7 @@ const NOTHING_HIDDEN: Visibility['hidden'] = { mcp: [], skills: [], agents: [], 
 
 interface LoadedShare {
   handle: string;
+  featured: string[];
   profile: HarnessProfile;
 }
 
@@ -66,17 +67,17 @@ function readShareData(): LoadedShare {
   if (!text) throw new Error('시트 데이터가 없습니다.');
   const data: unknown = JSON.parse(text);
   if (typeof data !== 'object' || data === null) throw new Error('시트 데이터 형식이 맞지 않습니다.');
-  const { handle, profile } = data as { handle?: unknown; profile?: unknown };
+  const { handle, profile, featured } = data as { handle?: unknown; profile?: unknown; featured?: unknown };
   if (typeof handle !== 'string') throw new Error('handle 이 문자열이 아닙니다.');
   const parsed = parseProfile(profile);
   if (!parsed.ok) throw new Error(`프로필이 스키마와 맞지 않습니다: ${parsed.errors.join(', ')}`);
-  return { handle, profile: parsed.profile };
+  return { handle, profile: parsed.profile, featured: Array.isArray(featured) ? featured.filter((f) => typeof f === 'string') : [] };
 }
 
 function render(container: HTMLElement): void {
   try {
-    const { handle, profile } = readShareData();
-    const model = toSheet(profile, { handle, showDescriptions: true, hidden: NOTHING_HIDDEN });
+    const { handle, profile, featured } = readShareData();
+    const model = toSheet(profile, { handle, showDescriptions: true, hidden: NOTHING_HIDDEN, featured });
     document.title = `@${model.handle} · DEV.QUEST`;
     createRoot(container).render(
       <StrictMode>
