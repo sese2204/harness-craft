@@ -1,6 +1,7 @@
 // Equipment slots (MCP) and skill inventory (docs/sheet-mapping.md 「칸별 규칙」).
 import type { Source } from '@harness-craft/schema';
 
+import { formatDay } from './date.js';
 import { pickByHash } from './hash.js';
 import type { MergedMcp, MergedSkill } from './merge.js';
 import { MCP_RARITY, SKILL_RARITY, rarityFor, sortByCount } from './rank.js';
@@ -58,9 +59,13 @@ export function buildEquipment(mcp: readonly MergedMcp[], showDescriptions: bool
   });
 }
 
-/** `직접 제작` when any merged source is the user's own, otherwise the first plugin's name, otherwise `기본 제공`. */
+/**
+ * `직접 제작` when any merged source is the user's own, otherwise `저장소` for a repository skill, otherwise the first
+ * plugin's name, otherwise `기본 제공`.
+ */
 export function acquiredLabel(sources: readonly Source[]): string {
   if (sources.length === 0 || sources.includes('user')) return '직접 제작';
+  if (sources.includes('project')) return '저장소';
   const plugin = sources.find((s) => s.startsWith('plugin:'));
   return plugin === undefined ? '기본 제공' : `플러그인 ${plugin.slice('plugin:'.length)}`;
 }
@@ -76,5 +81,9 @@ export function buildInventory(skills: readonly MergedSkill[], showDescriptions:
       desc: showDescriptions ? s.desc : '',
       acquired: acquiredLabel(s.sources),
       origins: [...s.origins],
+      lastUsedAt: s.lastUsedAt === null ? null : formatDay(s.lastUsedAt) || null,
+      lines: s.lines,
+      files: s.files,
+      refs: { skills: [...s.refs.skills], agents: [...s.refs.agents], mcp: [...s.refs.mcp] },
     }));
 }

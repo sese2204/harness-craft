@@ -7,6 +7,7 @@ import { describeError } from '../diagnostics.js';
 import { compareStrings, isRecord, pathExists, sortByName } from '../fsutil.js';
 import { readFlatDefinitions, readInstructions } from '../items.js';
 import { buildMcpServer } from '../mcp.js';
+import { attachRefs } from '../skillDetail.js';
 import type { Instructions, McpServer, PiSource } from '../types.js';
 import { OTHER_MODEL } from '../usage/lines.js';
 import { scanPiSessions, type PiSessionScan } from '../usage/pi.js';
@@ -83,12 +84,14 @@ export async function collectPi(ctx: ScanContext, options: { usage: boolean }): 
   const refs = scan ? { paths: scan.skillRefs, names: scan.skillNameRefs } : null;
   const { skills, pluginUses } = await collectPiSkills(settings, packages, refs, ctx);
   const prompts = await readFlatDefinitions(join(agentDir, 'prompts'), ctx.diag);
+  const mcpServers = collectMcp(await readPiMcpServers(ctx), scan?.mcpToolCalls ?? new Map(), ctx);
 
   const source: PiSource = {
     // What the user ran beats the configured default.
     model: ctx.redactor.optional(topModel(scan?.modelCounts) ?? settings.defaultModel, MAX_SHORT_FIELD_LENGTH),
-    mcpServers: collectMcp(await readPiMcpServers(ctx), scan?.mcpToolCalls ?? new Map(), ctx),
-    skills,
+    mcpServers,
+    // Pi has no agents of its own to name.
+    skills: attachRefs(skills, [], mcpServers),
     plugins: toPiPlugins(packages, pluginUses, ctx),
     commands: sortByName(prompts.map((def) => toCommand(def, ctx))),
     instructions: await readPiInstructions(ctx),

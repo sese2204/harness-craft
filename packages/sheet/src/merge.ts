@@ -1,5 +1,5 @@
 // Merges Claude Code, Codex and Pi into one character and removes hidden items (docs/sheet-mapping.md 「합치기」).
-import type { Agent, HarnessProfile, McpServer, Skill, Source } from '@harness-craft/schema';
+import type { Agent, HarnessProfile, McpServer, Skill, SkillRefs, Source } from '@harness-craft/schema';
 
 import { compareNames } from './rank.js';
 import type { HiddenKind, Origin, Visibility } from './types.js';
@@ -17,6 +17,11 @@ export interface MergedSkill {
   desc: string;
   sources: Source[];
   origins: Origin[];
+  /** Latest ISO timestamp over the tools, or null. */
+  lastUsedAt: string | null;
+  lines: number | null;
+  files: number | null;
+  refs: SkillRefs;
 }
 
 export interface MergedAgent {
@@ -77,6 +82,29 @@ function mergeMcp(lists: ReadonlyArray<readonly [Origin, readonly McpServer[]]>)
   return byName(merged);
 }
 
+const EMPTY_REFS: SkillRefs = { skills: [], agents: [], mcp: [] };
+
+function union(a: readonly string[], b: readonly string[] | undefined): string[] {
+  return [...new Set([...a, ...(b ?? [])])].sort(compareNames);
+}
+
+/** The larger of two optional counts. Older profiles have none. */
+function maxCount(a: number | null, b: number | undefined): number | null {
+  const v = typeof b === 'number' && Number.isFinite(b) && b >= 0 ? b : null;
+  return a === null ? v : v === null ? a : Math.max(a, v);
+}
+
+/** ISO strings compare by time when they share the format; the later one wins. */
+function later(a: string | null, b: string | null | undefined): string | null {
+  if (typeof b !== 'string' || b.length === 0) return a;
+  return a === null || b > a ? b : a;
+}
+
+function mergeRefs(a: SkillRefs, b: SkillRefs | undefined): SkillRefs {
+  if (!b) return a;
+  return { skills: union(a.skills, b.skills), agents: union(a.agents, b.agents), mcp: union(a.mcp, b.mcp) };
+}
+
 function mergeSkills(lists: ReadonlyArray<readonly [Origin, readonly Skill[]]>): MergedSkill[] {
   const merged = new Map<string, MergedSkill>();
   for (const [origin, skills] of lists) {
@@ -89,6 +117,10 @@ function mergeSkills(lists: ReadonlyArray<readonly [Origin, readonly Skill[]]>):
         desc: prev?.desc || skill.description,
         sources: sources.includes(skill.source) ? [...sources] : [...sources, skill.source],
         origins: addOrigin(prev?.origins ?? [], origin),
+        lastUsedAt: later(prev?.lastUsedAt ?? null, skill.lastUsedAt),
+        lines: maxCount(prev?.lines ?? null, skill.lines),
+        files: maxCount(prev?.files ?? null, skill.files),
+        refs: mergeRefs(prev?.refs ?? EMPTY_REFS, skill.refs),
       });
     }
   }
@@ -146,11 +178,20 @@ function visible<T>(items: readonly T[], hidden: readonly string[], keyOf: (item
   return items.filter((item) => !set.has(keyOf(item)));
 }
 
+/**
+ * Hidden items are removed, and so are the names of hidden skills, agents and MCP servers inside other skills' refs.
+ */
 export function applyVisibility(merged: MergedHarness, hidden: Visibility['hidden']): MergedHarness {
   const keys = (kind: HiddenKind): readonly string[] => hidden[kind] ?? [];
+  const hiddenSet = (kind: HiddenKind): ReadonlySet<string> => new Set(keys(kind));
+  const [skills, agents, mcp] = [hiddenSet('skills'), hiddenSet('agents'), hiddenSet('mcp')];
+  const shown = (names: readonly string[], set: ReadonlySet<string>) => names.filter((n) => !set.has(n));
   return {
     mcp: visible(merged.mcp, keys('mcp'), (m) => m.name),
-    skills: visible(merged.skills, keys('skills'), (s) => s.name),
+    skills: visible(merged.skills, keys('skills'), (s) => s.name).map((s) => ({
+      ...s,
+      refs: { skills: shown(s.refs.skills, skills), agents: shown(s.refs.agents, agents), mcp: shown(s.refs.mcp, mcp) },
+    })),
     agents: visible(merged.agents, keys('agents'), (a) => a.name),
     hooks: visible(merged.hooks, keys('hooks'), (h) => h.key),
   };

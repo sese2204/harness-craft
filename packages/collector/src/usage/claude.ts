@@ -1,5 +1,5 @@
 import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 import { describeError, type Diagnostics } from '../diagnostics.js';
 import { compareStrings, isMissing, isRecord } from '../fsutil.js';
@@ -37,6 +37,10 @@ export type ClaudeTranscriptScan = {
   slashCalls: Map<string, number>; // <command-name>/x</command-name> -> count
   agentCalls: Map<string, number>; // Agent/Task input.subagent_type -> calls
   days: Set<string>;               // YYYY-MM-DD; for the cross-tool union only, never written to the profile
+  /** Skill/slash name -> record `cwd`s it was called from. In memory only (project skill lookup); never written out. */
+  skillCwds: Map<string, Set<string>>;
+  /** Every record `cwd` on a parsed line. In memory only, like skillCwds. */
+  cwds: Set<string>;
 };
 
 type Accumulator = {
@@ -54,7 +58,19 @@ type Accumulator = {
   /** Output tokens of messages without an id (each line counts). */
   outputNoId: number;
   badLines: number;
+  skillCwds: Map<string, Set<string>>;
+  cwds: Set<string>;
 };
+
+/** A Skill call or slash command: counted, and the record's cwd remembered. */
+function noteInvocation(acc: Accumulator, counts: Map<string, number>, name: string, cwd: string | null): void {
+  incr(counts, name);
+  if (cwd !== null) {
+    const set = acc.skillCwds.get(name) ?? new Set<string>();
+    set.add(cwd);
+    acc.skillCwds.set(name, set);
+  }
+}
 
 /** `mcp__<server>__<tool>` -> server (assumes no `__` inside the server name). */
 export function mcpServerOf(toolName: string): string | null {
@@ -63,7 +79,7 @@ export function mcpServerOf(toolName: string): string | null {
   return end > 5 ? toolName.slice(5, end) : null;
 }
 
-function countToolUse(acc: Accumulator, block: Record<string, unknown>): void {
+function countToolUse(acc: Accumulator, block: Record<string, unknown>, cwd: string | null): void {
   const { id, name, input } = block;
   if (typeof id !== 'string' || typeof name !== 'string' || acc.toolIds.has(id)) return;
   acc.toolIds.add(id);
@@ -72,7 +88,7 @@ function countToolUse(acc: Accumulator, block: Record<string, unknown>): void {
     const server = mcpServerOf(name);
     if (server) incr(acc.mcpCalls, server);
   } else if (name === 'Skill') {
-    if (typeof args.skill === 'string') incr(acc.skillCalls, args.skill.replace(/^\//, ''));
+    if (typeof args.skill === 'string') noteInvocation(acc, acc.skillCalls, args.skill.replace(/^\//, ''), cwd);
   } else if (name === 'Agent' || name === 'Task') {
     if (typeof args.subagent_type === 'string') incr(acc.agentCalls, args.subagent_type);
   } else {
@@ -81,14 +97,17 @@ function countToolUse(acc: Accumulator, block: Record<string, unknown>): void {
 }
 
 function countRecord(acc: Accumulator, record: unknown): void {
-  if (!isRecord(record) || !isRecord(record.message)) return;
+  if (!isRecord(record)) return;
+  const cwd = typeof record.cwd === 'string' && isAbsolute(record.cwd) ? record.cwd : null;
+  if (cwd !== null) acc.cwds.add(cwd);
+  if (!isRecord(record.message)) return;
   const content = record.message.content;
   if (record.type === 'assistant' && Array.isArray(content)) {
     for (const block of content) {
-      if (isRecord(block) && block.type === 'tool_use') countToolUse(acc, block);
+      if (isRecord(block) && block.type === 'tool_use') countToolUse(acc, block, cwd);
     }
   } else if (record.type === 'user' && typeof content === 'string') {
-    for (const m of content.matchAll(COMMAND_NAME_PATTERN)) incr(acc.slashCalls, m[1] as string);
+    for (const m of content.matchAll(COMMAND_NAME_PATTERN)) noteInvocation(acc, acc.slashCalls, m[1] as string, cwd);
   }
 }
 
@@ -216,7 +235,7 @@ export async function scanClaudeTranscripts(
   const acc: Accumulator = {
     toolIds: new Set(), days: new Set(), builtin: new Map(), mcpCalls: new Map(),
     skillCalls: new Map(), slashCalls: new Map(), agentCalls: new Map(), messageIds: new Set(), models: new Map(),
-    outputById: new Map(), outputNoId: 0, badLines: 0,
+    outputById: new Map(), outputNoId: 0, badLines: 0, skillCwds: new Map(), cwds: new Set(),
   };
   let done = 0;
   await runPool(files, FILE_CONCURRENCY, async (rel) => {
@@ -247,5 +266,7 @@ export async function scanClaudeTranscripts(
     slashCalls: acc.slashCalls,
     agentCalls: acc.agentCalls,
     days: acc.days,
+    skillCwds: acc.skillCwds,
+    cwds: acc.cwds,
   };
 }

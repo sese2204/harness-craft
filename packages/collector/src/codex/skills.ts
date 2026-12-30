@@ -6,7 +6,8 @@ import type { ScanContext } from '../context.js';
 import { definitionName, qualifiedName, toSkill } from '../definitions.js';
 import { isMissing, isRecord, sortByName } from '../fsutil.js';
 import { readSkillDefinitions, type RawDefinition } from '../items.js';
-import type { Skill, Source } from '../types.js';
+import { skillShape, type SkillDraft } from '../skillDetail.js';
+import type { Source } from '../types.js';
 import type { SkillRef } from '../usage/codex.js';
 import type { CodexPluginInstall } from './plugins.js';
 
@@ -17,7 +18,8 @@ type Collected = { def: RawDefinition; source: Source; name: string; shownWhenUs
 type Rule = { name: string | null; path: string | null; enabled: boolean };
 type Usage = { turns: Set<string>; last: string | null };
 
-export type CodexSkills = { skills: Skill[]; pluginUses: Map<string, number> };
+/** `skills` still carry their bodies; attachRefs adds refs and drops them. */
+export type CodexSkills = { skills: SkillDraft[]; pluginUses: Map<string, number> };
 
 /** Real path, or null when it is gone. Other failures (permissions) are counted for one warning. */
 async function realOrNull(path: string, failures: { count: number }): Promise<string | null> {
@@ -119,7 +121,7 @@ export async function collectCodexSkills(
   const kept = new Map<string, Collected>();
   for (const item of enabled) if (!kept.has(item.name)) kept.set(item.name, item);
 
-  const skills: Skill[] = [];
+  const skills: SkillDraft[] = [];
   const pluginUses = new Map<string, number>();
   for (const { def, source, name, shownWhenUsed } of kept.values()) {
     const u = usage.get(name);
@@ -129,7 +131,9 @@ export async function collectCodexSkills(
       const plugin = source.slice('plugin:'.length);
       pluginUses.set(plugin, (pluginUses.get(plugin) ?? 0) + uses);
     }
-    skills.push(toSkill(def, source, { uses, lastUsedAt: u?.last ?? null }, ctx));
+    const skill = { ...toSkill(def, source, { uses, lastUsedAt: u?.last ?? null }, ctx), ...(await skillShape(def, ctx.diag)) };
+    skills.push({ skill, body: def.body ?? null });
   }
-  return { skills: sortByName(skills), pluginUses };
+  const sorted = sortByName(skills.map((d) => ({ ...d, name: d.skill.name }))).map(({ skill, body }) => ({ skill, body }));
+  return { skills: sorted, pluginUses };
 }

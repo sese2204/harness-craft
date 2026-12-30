@@ -6,12 +6,21 @@ import type { SkillCard as SkillCardModel } from '@harness-craft/sheet';
 
 import { PixelIcon } from './pixel';
 import styles from './sheet.module.css';
-import { COLOR, FONT_PIXEL, RARITY, RARITY_ORDER, formatUses, sectionLabel } from './theme';
+import { COLOR, FONT_PIXEL, RARITY, RARITY_ORDER, formatNumber, formatUses, sectionLabel } from './theme';
 
 const TIP_WIDTH = 300;
 const TIP_GAP = 14;
-const TIP_MAX_HEIGHT = 240;
+/** Tallest tooltip: name, a 4-line description, four rows and a full 「부르는 것」 block. Used to keep it on screen. */
+const TIP_MAX_HEIGHT = 420;
 const VIEWPORT_MARGIN = 8;
+/** Ref chips shown in the tooltip; the rest become `외 N`. */
+const TIP_MAX_REFS = 6;
+
+const REF_GROUPS = [
+  { key: 'skills', label: '스킬', color: COLOR.blue },
+  { key: 'agents', label: '에이전트', color: COLOR.pink },
+  { key: 'mcp', label: 'MCP', color: COLOR.gold },
+] as const;
 
 interface Tip {
   index: number;
@@ -74,6 +83,7 @@ function SkillCard({ skill, tipId, onOpen, onClose }: CardProps) {
       onMouseLeave={onClose}
       onFocus={open}
       onBlur={onClose}
+      onClick={open}
       onKeyDown={onKeyDown}
       style={{
         position: 'relative', background: COLOR.well, border: `3px solid ${color}`, padding: 14, display: 'flex', flexDirection: 'column',
@@ -103,7 +113,57 @@ function SkillCard({ skill, tipId, onOpen, onClose }: CardProps) {
   );
 }
 
+/** `SKILL.md 220줄 · 파일 5개`, or null when neither is known. */
+function shapeText(skill: SkillCardModel): string | null {
+  const parts = [
+    ...(skill.lines === null ? [] : [`SKILL.md ${formatNumber(skill.lines)}줄`]),
+    ...(skill.files === null ? [] : [`파일 ${formatNumber(skill.files)}개`]),
+  ];
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+function RefChip({ name, color }: { name: string; color: string }) {
+  return (
+    <span
+      style={{
+        fontFamily: FONT_PIXEL, fontSize: 8, lineHeight: 1.4, color: COLOR.text, background: COLOR.ink, border: `2px solid ${color}`,
+        padding: '3px 5px', maxWidth: '100%', overflowWrap: 'anywhere',
+      }}
+    >
+      {name}
+    </span>
+  );
+}
+
+/** Up to TIP_MAX_REFS chips over the groups in order (스킬 → 에이전트 → MCP), then `외 N`. Nothing when there are no refs. */
+function RefsBlock({ refs }: { refs: SkillCardModel['refs'] }) {
+  const total = REF_GROUPS.reduce((n, g) => n + refs[g.key].length, 0);
+  if (total === 0) return null;
+  let room = TIP_MAX_REFS;
+  const groups = REF_GROUPS.map((g) => {
+    const names = refs[g.key].slice(0, Math.max(0, room));
+    room -= names.length;
+    return { ...g, names };
+  }).filter((g) => g.names.length > 0);
+  const rest = total - TIP_MAX_REFS;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+      <div>▸ 부르는 것</div>
+      {groups.map((g) => (
+        <div key={g.key} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, paddingLeft: 10 }}>
+          <span style={{ color: g.color, marginRight: 2 }}>{g.label}</span>
+          {g.names.map((name) => (
+            <RefChip key={name} name={name} color={g.color} />
+          ))}
+        </div>
+      ))}
+      {rest > 0 && <div style={{ paddingLeft: 10, color: COLOR.dim }}>외 {formatNumber(rest)}</div>}
+    </div>
+  );
+}
+
 function SkillTooltip({ id, skill, x, y }: { id: string; skill: SkillCardModel; x: number; y: number }) {
+  const shape = shapeText(skill);
   const { color, label } = RARITY[skill.rarity];
   return (
     <div
@@ -111,6 +171,7 @@ function SkillTooltip({ id, skill, x, y }: { id: string; skill: SkillCardModel; 
       role="tooltip"
       style={{
         position: 'fixed', left: x, top: y, zIndex: 70, width: TIP_WIDTH, maxWidth: `calc(100vw - ${VIEWPORT_MARGIN * 2}px)`, pointerEvents: 'none',
+        maxHeight: `calc(100vh - ${VIEWPORT_MARGIN * 2}px)`, overflow: 'hidden',
         background: COLOR.well, border: `4px solid ${COLOR.text}`, boxShadow: `0 0 0 3px ${COLOR.ink},6px 6px 0 3px ${COLOR.ink}`, padding: 14,
         display: 'flex', flexDirection: 'column', gap: 8,
       }}
@@ -125,9 +186,20 @@ function SkillTooltip({ id, skill, x, y }: { id: string; skill: SkillCardModel; 
         <div>
           ▸ 사용 횟수: <span style={{ color: COLOR.green }}>{formatUses(skill.uses)}</span>
         </div>
+        {skill.lastUsedAt && (
+          <div>
+            ▸ 최근 사용: <span style={{ color: COLOR.soft }}>{skill.lastUsedAt}</span>
+          </div>
+        )}
         <div>
           ▸ 획득: <span style={{ color: COLOR.soft }}>{skill.acquired}</span>
         </div>
+        {shape && (
+          <div>
+            ▸ 구성: <span style={{ color: COLOR.soft }}>{shape}</span>
+          </div>
+        )}
+        <RefsBlock refs={skill.refs} />
       </div>
     </div>
   );

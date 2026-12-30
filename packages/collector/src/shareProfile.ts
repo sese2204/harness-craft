@@ -1,5 +1,7 @@
 // What goes into the shared HTML: hidden items removed, descriptions blanked unless asked for (docs/share-spec.md).
-import type { Agent, ClaudeCodeSource, CodexSource, HarnessProfile, Hook, McpServer, PiSource, Source } from './types.js';
+import type {
+  Agent, ClaudeCodeSource, CodexSource, HarnessProfile, Hook, McpServer, PiSource, Skill, SkillRefs, Source,
+} from './types.js';
 
 export interface ShareOptions {
   /** Case-insensitive globs where `*` matches any run of characters. */
@@ -67,12 +69,47 @@ function shareAgents(agents: readonly Agent[], filter: Filter): Agent[] {
   }));
 }
 
+/** Names that stay in the shared lists of one tool; refs may only point at these. */
+interface Kept {
+  skills: ReadonlySet<string>;
+  agents: ReadonlySet<string>;
+  mcp: ReadonlySet<string>;
+}
+
+function keptOf(skills: readonly Skill[], agents: readonly Agent[], mcp: readonly McpServer[]): Kept {
+  const names = (items: ReadonlyArray<{ name: string }>) => new Set(items.map((i) => i.name));
+  return { skills: names(skills), agents: names(agents), mcp: names(mcp) };
+}
+
+function shareRefs(refs: SkillRefs, kept: Kept): SkillRefs | null {
+  const out: SkillRefs = {
+    skills: refs.skills.filter((n) => kept.skills.has(n)),
+    agents: refs.agents.filter((n) => kept.agents.has(n)),
+    mcp: refs.mcp.filter((n) => kept.mcp.has(n)),
+  };
+  return out.skills.length + out.agents.length + out.mcp.length > 0 ? out : null;
+}
+
+/** A hidden or dropped item is also taken out of other skills' refs; a skill left naming nothing loses `refs`. */
+function shareSkills(skills: readonly Skill[], agents: readonly Agent[], mcp: readonly McpServer[], filter: Filter): Skill[] {
+  const shown = keep(skills, filter, (s) => fromHiddenPlugin(s.source, filter));
+  const kept = keptOf(shown, agents, mcp);
+  return shown.map((s) => {
+    const { refs, ...rest } = described(s, filter);
+    const left = refs ? shareRefs(refs, kept) : null;
+    return left ? { ...rest, refs: left } : rest;
+  });
+}
+
 function shareClaude(c: ClaudeCodeSource, filter: Filter): ClaudeCodeSource {
+  const mcpServers = shareMcp(c.mcpServers, filter);
+  const agents = shareAgents(c.agents, filter);
+  const skills = shareSkills(c.skills, agents, mcpServers, filter);
   return {
     ...c,
-    mcpServers: shareMcp(c.mcpServers, filter),
-    skills: keep(c.skills, filter, (s) => fromHiddenPlugin(s.source, filter)).map((s) => described(s, filter)),
-    agents: shareAgents(c.agents, filter),
+    mcpServers,
+    skills,
+    agents,
     hooks: shareHooks(c.hooks, filter),
     plugins: keep(c.plugins, filter).map((p) => ({ ...p })),
     commands: keep(c.commands, filter).map((cmd) => described(cmd, filter)),
@@ -80,23 +117,26 @@ function shareClaude(c: ClaudeCodeSource, filter: Filter): ClaudeCodeSource {
 }
 
 function shareCodex(c: CodexSource, filter: Filter): CodexSource {
+  const mcpServers = shareMcp(c.mcpServers, filter);
+  const agents = c.agents ? shareAgents(c.agents, filter) : undefined;
   return {
     ...c,
-    mcpServers: shareMcp(c.mcpServers, filter),
-    skills: keep(c.skills, filter, (s) => fromHiddenPlugin(s.source, filter)).map((s) => described(s, filter)),
+    mcpServers,
+    skills: shareSkills(c.skills, agents ?? [], mcpServers, filter),
     hooks: shareHooks(c.hooks, filter),
     commands: keep(c.commands, filter).map((cmd) => described(cmd, filter)),
     // Older profiles have no Codex agents or plugins; keep the keys absent rather than inventing empty lists.
-    ...(c.agents ? { agents: shareAgents(c.agents, filter) } : {}),
+    ...(agents ? { agents } : {}),
     ...(c.plugins ? { plugins: keep(c.plugins, filter).map((p) => ({ ...p })) } : {}),
   };
 }
 
 function sharePi(p: PiSource, filter: Filter): PiSource {
+  const mcpServers = shareMcp(p.mcpServers, filter);
   return {
     ...p,
-    mcpServers: shareMcp(p.mcpServers, filter),
-    skills: keep(p.skills, filter, (s) => fromHiddenPlugin(s.source, filter)).map((s) => described(s, filter)),
+    mcpServers,
+    skills: shareSkills(p.skills, [], mcpServers, filter),
     plugins: keep(p.plugins, filter).map((plugin) => ({ ...plugin })),
     commands: keep(p.commands, filter).map((cmd) => described(cmd, filter)),
   };
@@ -116,8 +156,8 @@ function itemCount(profile: HarnessProfile): number {
 
 /**
  * Returns a new profile for the shared file. Hidden items are removed from the arrays (not just flagged), hidden MCP
- * names are dropped from agents' mcpServers, a hidden plugin takes its skills and agents with it, and warnings
- * (diagnostics that can name files and items) are cleared. The input is not modified.
+ * names are dropped from agents' mcpServers, a hidden plugin takes its skills and agents with it, skill refs lose
+ * every name that is no longer listed, and warnings (diagnostics that can name files and items) are cleared. The input is not modified.
  */
 export function prepareShareProfile(profile: HarnessProfile, options: ShareOptions): PreparedShare {
   const isHidden = globMatcher(options.hide);

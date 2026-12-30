@@ -6,25 +6,39 @@ import { parseFrontmatter, stringField } from './frontmatter.js';
 import { compareStrings, isMissing, listEntries, readTextOrNull } from './fsutil.js';
 import type { Instructions } from './types.js';
 
-/** Frontmatter-derived fields of one markdown definition (skill, agent, command). Unredacted. `path` is never exported. */
-export type RawDefinition = { fallbackName: string; data: Record<string, unknown>; path?: string };
+/**
+ * Frontmatter-derived fields of one markdown definition (skill, agent, command). Unredacted. `path` is never exported.
+ * `body` (the whole file) is kept for skills only, to count lines and find names in it; it never reaches the profile.
+ */
+export type RawDefinition = { fallbackName: string; data: Record<string, unknown>; path?: string; body?: string };
 
-async function readDefinition(path: string, fallbackName: string, diag: Diagnostics): Promise<RawDefinition | null> {
+async function readDefinition(path: string, fallbackName: string, diag: Diagnostics, keepBody = false): Promise<RawDefinition | null> {
   const text = await readTextOrNull(path, diag);
   if (text === null) return null;
   const fm = parseFrontmatter(text);
   if (fm.error) diag.warn(path, fm.error);
-  return { fallbackName, data: fm.data, path };
+  return keepBody ? { fallbackName, data: fm.data, path, body: text } : { fallbackName, data: fm.data, path };
+}
+
+/** `<dir>/SKILL.md` as a skill named `name`, or null when there is no such file. */
+export async function readSkillDefinition(dir: string, name: string, diag: Diagnostics): Promise<RawDefinition | null> {
+  return readDefinition(join(dir, 'SKILL.md'), name, diag, true);
 }
 
 /** `<dir>/<name>/SKILL.md` for each direct sub-folder that has one (symlinks followed). */
 export async function readSkillDefinitions(dir: string, diag: Diagnostics): Promise<RawDefinition[]> {
   const out: RawDefinition[] = [];
   for (const folder of await listEntries(dir, 'dir', diag)) {
-    const def = await readDefinition(join(dir, folder, 'SKILL.md'), folder, diag);
+    const def = await readSkillDefinition(join(dir, folder), folder, diag);
     if (def) out.push(def);
   }
   return out;
+}
+
+/** Line count of a text: a trailing newline does not start another line. */
+export function lineCount(text: string): number {
+  const newlines = text.split('\n').length - 1;
+  return text.length === 0 ? 0 : newlines + (text.endsWith('\n') ? 0 : 1);
 }
 
 /** `<dir>/*.md` (non-recursive). */
@@ -64,9 +78,7 @@ export async function readInstructions(path: string, diag: Diagnostics): Promise
   }
   const text = await readTextOrNull(path, diag);
   if (text === null) return absent;
-  const newlines = text.split('\n').length - 1;
-  const lines = text.length === 0 ? 0 : newlines + (text.endsWith('\n') ? 0 : 1);
-  return { present: true, lines, bytes: Buffer.byteLength(text, 'utf8') };
+  return { present: true, lines: lineCount(text), bytes: Buffer.byteLength(text, 'utf8') };
 }
 
 /** Number of non-hidden files directly under `dir`. */

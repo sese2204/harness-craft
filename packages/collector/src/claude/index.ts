@@ -7,6 +7,7 @@ import { pathExists, sortByName } from '../fsutil.js';
 import { readInstructions, readNestedDefinitions } from '../items.js';
 import { toCommand } from '../definitions.js';
 import { claudePlanOf } from '../plan.js';
+import { attachRefs } from '../skillDetail.js';
 import type { ClaudeCodeSource } from '../types.js';
 import { scanClaudeTranscripts, type ClaudeTranscriptScan } from '../usage/claude.js';
 import { numberField, readClaudeConfig, stringValue } from './config.js';
@@ -44,14 +45,18 @@ export async function collectClaudeCode(ctx: ScanContext, options: { usage: bool
   const scan = options.usage ? await scanUsage(claudeDir, ctx) : null;
   const installed = await readInstalledPlugins(claudeDir, ctx);
   const { settings, claudeJson } = config;
+  const mcpServers = collectClaudeMcp(claudeJson, scan?.mcpCalls ?? new Map(), ctx);
+  const agents = await collectClaudeAgents(claudeDir, installed, scan, ctx);
+  const skills = await collectClaudeSkills(claudeDir, installed, claudeJson, scan, ctx);
 
   const source: ClaudeCodeSource = {
     model: ctx.redactor.optional(stringValue(settings, 'model'), MAX_SHORT_FIELD_LENGTH),
     since: ctx.redactor.optional(stringValue(claudeJson, 'claudeCodeFirstTokenDate') ?? stringValue(claudeJson, 'firstStartTime'), MAX_SHORT_FIELD_LENGTH),
     startups: numberField(claudeJson, 'numStartups'),
-    mcpServers: collectClaudeMcp(claudeJson, scan?.mcpCalls ?? new Map(), ctx),
-    skills: await collectClaudeSkills(claudeDir, installed, claudeJson, scan, ctx),
-    agents: await collectClaudeAgents(claudeDir, installed, scan, ctx),
+    mcpServers,
+    // Refs need the final lists of skills, agents and MCP servers, so they are added last.
+    skills: attachRefs(skills.drafts, agents, mcpServers),
+    agents,
     hooks: parseHooks(settings.hooks, config.settingsPath, ctx.redactor, ctx.diag),
     plugins: toPlugins(installed, settings, claudeJson, ctx),
     commands: sortByName((await readNestedDefinitions(join(claudeDir, 'commands'), ctx.diag)).map((d) => toCommand(d, ctx))),

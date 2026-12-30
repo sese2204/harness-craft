@@ -1,6 +1,7 @@
 // toSheet(): harness-profile.json + visibility → character sheet model (docs/sheet-mapping.md v1).
 import type { HarnessProfile } from '@harness-craft/schema';
 
+import { formatDay } from './date.js';
 import { buildEquipment, buildInventory, EQUIP_SLOTS } from './items.js';
 import { applyVisibility, mergeProfile } from './merge.js';
 import { buildParty, buildPassives } from './party.js';
@@ -39,8 +40,7 @@ export function normalizeHandle(handle: string): string {
 
 /** `2026-11-09T14:21:47Z` → `2026.11.09` (UTC calendar date, no time zone conversion). */
 export function formatUpdatedAt(generatedAt: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(generatedAt);
-  return match ? `${match[1]}.${match[2]}.${match[3]}` : '';
+  return formatDay(generatedAt);
 }
 
 function sourcesOf(profile: HarnessProfile): Origin[] {

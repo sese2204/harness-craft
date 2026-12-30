@@ -6,6 +6,7 @@ import { describeError } from '../diagnostics.js';
 import { compareStrings, isRecord, pathExists, sortByName } from '../fsutil.js';
 import { countFiles, readFlatDefinitions, readInstructions } from '../items.js';
 import { buildMcpServer } from '../mcp.js';
+import { attachRefs } from '../skillDetail.js';
 import type { CodexSource, Instructions, McpServer } from '../types.js';
 import { NO_EFFORT, scanCodexSessions, type CodexSessionScan } from '../usage/codex.js';
 import { collectCodexAgents } from './agents.js';
@@ -71,17 +72,19 @@ export async function collectCodex(ctx: ScanContext, options: { usage: boolean; 
   const prompts = await readFlatDefinitions(join(codexHome, 'prompts'), ctx.diag);
   // What the user ran in interactive sessions beats the configured default; exec and subagent turns are a fallback.
   const used = scan ? (mostUsedModel(scan.interactiveModelTurns) ?? mostUsedModel(scan.modelTurns)) : null;
+  const mcpServers = collectMcp(config, scan?.mcpCalls ?? new Map(), ctx);
+  const agents = await collectCodexAgents(config, scan?.roleCalls ?? null, ctx);
 
   const source: CodexSource = {
     model: ctx.redactor.optional(used?.model ?? config.model, MAX_SHORT_FIELD_LENGTH),
     reasoningEffort: ctx.redactor.optional(used?.effort ?? config.model_reasoning_effort, MAX_SHORT_FIELD_LENGTH),
-    mcpServers: collectMcp(config, scan?.mcpCalls ?? new Map(), ctx),
-    skills,
+    mcpServers,
+    skills: attachRefs(skills, agents, mcpServers),
     hooks: await collectCodexHooks(config, plugins, ctx),
     commands: sortByName(prompts.map((def) => toCommand(def, ctx))),
     instructions: await readCodexInstructions(ctx),
     rulesFiles: await countFiles(join(codexHome, 'rules'), ctx.diag),
-    agents: await collectCodexAgents(config, scan?.roleCalls ?? null, ctx),
+    agents,
     plugins: toCodexPlugins(plugins, pluginUses, ctx),
     plan: options.plan ? (scan?.plan ?? null) : null,
     usage: scan?.usage ?? null,

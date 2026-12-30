@@ -1,12 +1,14 @@
 import { join } from 'node:path';
 
 import type { ScanContext } from '../context.js';
-import { definitionName, toAgent, toSkill, usageKeys, usedBuiltinAgents } from '../definitions.js';
+import { definitionName, toAgent, toSkill, usageKeys, usedBuiltinAgents, type UsageLookup } from '../definitions.js';
 import { sortByName } from '../fsutil.js';
 import { readFlatDefinitions, readSkillDefinitions, type RawDefinition } from '../items.js';
-import type { Agent, Skill, Source } from '../types.js';
+import { skillShape, type SkillDraft } from '../skillDetail.js';
+import type { Agent, Source } from '../types.js';
 import { numberField, recordField } from './config.js';
 import type { InstalledPlugin } from './plugins.js';
+import { findProjectSkills, type ProjectHints } from './projectSkills.js';
 
 export type TranscriptCounts = {
   skillCalls: ReadonlyMap<string, number>;
@@ -60,19 +62,63 @@ export function skillUsageLookup(claudeJson: Record<string, unknown>, counts: Tr
   };
 }
 
+export type ClaudeSkills = {
+  /** Sorted by name; bodies are dropped once refs are known (attachRefs). */
+  drafts: SkillDraft[];
+};
+
+/** Transcript fields used to find repository skills. Absent without a transcript scan. */
+export type TranscriptHints = TranscriptCounts & { skillCwds: ProjectHints['skillCwds']; cwds: ReadonlySet<string> };
+
+/** Names called in transcripts or recorded in skillUsage that no user or plugin skill answers to. */
+function unmatchedNames(claudeJson: Record<string, unknown>, counts: TranscriptCounts, matched: ReadonlyMap<string, string>): string[] {
+  const called = [...counts.skillCalls.keys(), ...counts.slashCalls.keys(), ...Object.keys(recordField(claudeJson, 'skillUsage'))];
+  return [...new Set(called)].filter((name) => !matched.has(name));
+}
+
+/** Used repository skills (uses ≥ 1); see findProjectSkills for where they are looked for. */
+async function projectSkills(
+  claudeJson: Record<string, unknown>,
+  hints: TranscriptHints | null,
+  names: ReadonlyMap<string, string>,
+  lookup: ReturnType<typeof skillUsageLookup>,
+  ctx: ScanContext,
+): Promise<Array<{ def: RawDefinition; key: string; usage: ReturnType<UsageLookup> }>> {
+  const counts = hints ?? EMPTY_COUNTS;
+  const candidates = unmatchedNames(claudeJson, counts, names).filter((name) => lookup([name]).uses > 0);
+  if (candidates.length === 0) return [];
+  const knownCwds = [...(hints?.cwds ?? []), ...Object.keys(recordField(claudeJson, 'projects'))];
+  const found = await findProjectSkills(candidates, { skillCwds: hints?.skillCwds ?? new Map(), knownCwds }, ctx.home, ctx.diag);
+  return found.map(({ name, def }) => ({ def, key: name, usage: lookup([name]) }));
+}
+
 export async function collectClaudeSkills(
   claudeDir: string,
   plugins: readonly InstalledPlugin[],
   claudeJson: Record<string, unknown>,
-  counts: TranscriptCounts | null,
+  hints: TranscriptHints | null,
   ctx: ScanContext,
-): Promise<Skill[]> {
+): Promise<ClaudeSkills> {
   const items = await gather(join(claudeDir, 'skills'), plugins, 'skills', ctx);
   const userNames = new Set(items.filter((i) => i.source === 'user').map((i) => definitionName(i.def)));
-  const lookup = skillUsageLookup(claudeJson, counts ?? EMPTY_COUNTS);
-  return sortByName(
-    items.map(({ def, source }) => toSkill(def, source, lookup(usageKeys(definitionName(def), source, userNames)), ctx)),
-  );
+  const lookup = skillUsageLookup(claudeJson, hints ?? EMPTY_COUNTS);
+  const names = new Map<string, string>();
+  const drafts: SkillDraft[] = [];
+  const add = async (def: RawDefinition, source: Source, keys: readonly string[], usage: ReturnType<UsageLookup>): Promise<void> => {
+    const skill = { ...toSkill(def, source, usage, ctx), ...(await skillShape(def, ctx.diag)) };
+    // User items come first, so a bare name a user skill owns stays with it.
+    for (const key of keys) if (!names.has(key)) names.set(key, skill.name);
+    drafts.push({ skill, body: def.body ?? null });
+  };
+  for (const { def, source } of items) {
+    const keys = usageKeys(definitionName(def), source, userNames);
+    await add(def, source, keys, lookup(keys));
+  }
+  for (const found of await projectSkills(claudeJson, hints, names, lookup, ctx)) {
+    await add(found.def, 'project', [found.key], found.usage);
+  }
+  const sorted = sortByName(drafts.map((d) => ({ ...d, name: d.skill.name }))).map(({ skill, body }) => ({ skill, body }));
+  return { drafts: sorted };
 }
 
 export async function collectClaudeAgents(

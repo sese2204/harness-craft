@@ -6,7 +6,8 @@ import type { ScanContext } from '../context.js';
 import { describeError } from '../diagnostics.js';
 import { parseFrontmatter, stringField } from '../frontmatter.js';
 import { basename, compareStrings, isMissing, readTextOrNull, sortByName } from '../fsutil.js';
-import type { Skill, Source } from '../types.js';
+import { skillShape, type SkillDraft } from '../skillDetail.js';
+import type { Source } from '../types.js';
 import type { SkillRef } from '../usage/codex.js';
 import { resolvePiPath, stringList } from './config.js';
 import type { PiPackage } from './packages.js';
@@ -24,11 +25,13 @@ const EXCLUDE_PREFIX = '-';
  */
 type Mode = 'pi' | 'agents';
 type Root = { path: string; source: Source; mode: Mode };
-type Found = { file: string; name: string; description: string; source: Source };
+/** `body` is the whole file, kept only until attachRefs. */
+type Found = { file: string; name: string; description: string; source: Source; body: string };
 type Usage = { turns: Set<string>; last: string | null };
 
 export type PiSkillRefs = { paths: ReadonlyMap<string, SkillRef>; names: ReadonlyMap<string, SkillRef> };
-export type PiSkills = { skills: Skill[]; pluginUses: Map<string, number> };
+/** `skills` still carry their bodies; attachRefs adds refs and drops them. */
+export type PiSkills = { skills: SkillDraft[]; pluginUses: Map<string, number> };
 
 /** Directory, file, or null when missing (a broken symlink too). Other stat failures are warned about and skipped. */
 async function kindOf(path: string, ctx: ScanContext): Promise<'dir' | 'file' | null> {
@@ -76,7 +79,7 @@ async function readSkill(file: string, source: Source, ctx: ScanContext): Promis
   if (fm.error && basename(file) === SKILL_FILE) ctx.diag.warn(file, fm.error);
   const description = stringField(fm.data, 'description');
   if (description === null || description.trim().length === 0) return null;
-  return { file, name: stringField(fm.data, 'name') || basename(dirname(file)), description, source };
+  return { file, name: stringField(fm.data, 'name') || basename(dirname(file)), description, source, body: text };
 }
 
 /** Same order as Pi's resource loader, where the first skill of a name wins: packages, settings, agent dir, ~/.agents. */
@@ -156,21 +159,25 @@ export async function collectPiSkills(
   // Paths come from session logs, so they are not named in the warning.
   if (failures.count > 0) ctx.diag.warn(ctx.piAgentDir, `스킬 경로 ${failures.count}개를 확인하지 못해 사용 횟수에서 뺌`);
 
-  const skills: Skill[] = [];
+  const skills: SkillDraft[] = [];
   const pluginUses = new Map<string, number>();
-  for (const { name, description, source } of kept.values()) {
+  for (const { file, name, description, source, body } of kept.values()) {
     const u = usage.get(name);
     const uses = u?.turns.size ?? 0;
     const plugin = source.startsWith('plugin:') ? source.slice('plugin:'.length) : null;
     if (plugin !== null) pluginUses.set(plugin, (pluginUses.get(plugin) ?? 0) + uses);
-    skills.push({
+    const shape = await skillShape({ fallbackName: name, data: {}, path: file, body }, ctx.diag);
+    const skill = {
       // Pi calls skills by their bare name (`/skill:<name>`), package skills included, so no `<plugin>:` prefix.
       name: ctx.redactor.text(name, MAX_NAME_LENGTH),
       description: ctx.redactor.text(description),
-      source: plugin === null ? source : `plugin:${ctx.redactor.text(plugin, MAX_NAME_LENGTH)}`,
+      source: plugin === null ? source : (`plugin:${ctx.redactor.text(plugin, MAX_NAME_LENGTH)}` as const),
       uses,
       lastUsedAt: u?.last ?? null,
-    });
+      ...shape,
+    };
+    skills.push({ skill, body });
   }
-  return { skills: sortByName(skills), pluginUses };
+  const sorted = sortByName(skills.map((d) => ({ ...d, name: d.skill.name }))).map(({ skill, body }) => ({ skill, body }));
+  return { skills: sorted, pluginUses };
 }

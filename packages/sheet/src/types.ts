@@ -43,9 +43,23 @@ export interface SkillCard {
   uses: number;
   /** Empty when descriptions are hidden. */
   desc: string;
-  /** `직접 제작` or `플러그인 {name}`. */
+  /** `직접 제작`, `저장소`, `플러그인 {name}` or `기본 제공`. */
   acquired: string;
   origins: Origin[];
+  /** `YYYY.MM.DD` of the latest use (UTC), or null when unknown. */
+  lastUsedAt: string | null;
+  /** SKILL.md line count, or null when unknown. */
+  lines: number | null;
+  /** Files in the skill folder, or null when unknown. */
+  files: number | null;
+  /** Visible skills, agents and MCP servers its SKILL.md names. Empty lists when none. */
+  refs: SkillCardRefs;
+}
+
+export interface SkillCardRefs {
+  skills: string[];
+  agents: string[];
+  mcp: string[];
 }
 
 export type PartyClass = '마법사' | '궁수' | '도적' | '현자' | '전사';

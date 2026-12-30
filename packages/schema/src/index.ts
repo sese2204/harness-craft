@@ -1,7 +1,10 @@
 // Output schema for harness-profile.json (docs/collector-spec.md, schemaVersion 1). Shared by the collector and the sheet.
 
-/** `builtin` = an agent that ships with the tool (Claude Code `Explore`, Codex `worker`), listed only when used. */
-export type Source = 'user' | 'builtin' | `plugin:${string}`;
+/**
+ * `builtin` = an agent that ships with the tool (Claude Code `Explore`, Codex `worker`), listed only when used.
+ * `project` = a Claude Code skill in a repository (`<repo>/.claude/skills`), listed only when used.
+ */
+export type Source = 'user' | 'builtin' | 'project' | `plugin:${string}`;
 
 export type McpServer = {
   name: string;
@@ -13,12 +16,24 @@ export type McpServer = {
   calls: number;
 };
 
+/**
+ * Names a SKILL.md body mentions, limited to items this tool already lists (skills, defined agents, configured MCP
+ * servers). The body itself is never exported.
+ */
+export type SkillRefs = { skills: string[]; agents: string[]; mcp: string[] };
+
 export type Skill = {
   name: string;
   description: string;
   source: Source;
   uses: number;
   lastUsedAt: string | null;
+  /** SKILL.md line count. Optional for older files. */
+  lines?: number;
+  /** Regular files in the skill folder (dotfiles skipped, walk capped). Absent for a loose `.md` skill. Optional for older files. */
+  files?: number;
+  /** Absent when the body names nothing. Optional for older files. */
+  refs?: SkillRefs;
 };
 
 export type Agent = {

@@ -42,6 +42,8 @@ npx harness-craft card --name <닉네임>
 |---|---|
 | `~/.claude.json`, `~/.claude/settings.json` | MCP 서버 이름, 훅 이벤트, 모델, 플러그인 |
 | `~/.claude/skills`, `~/.claude/agents`, 플러그인 | 스킬·에이전트 이름(설명은 `--descriptions` 일 때만) |
+| 저장소의 `.claude/skills` | Claude Code 에서 쓴 적 있는 저장소 스킬 이름. 저장소 경로는 담지 않는다 |
+| 위 스킬들의 `SKILL.md` 와 폴더 | 줄 수, 파일 수, 본문이 언급하는 스킬·에이전트·MCP 이름(본문은 담지 않음) |
 | `~/.claude/projects/**/*.jsonl` | 도구·스킬·에이전트·MCP 호출 횟수와 활동일 |
 | `~/.codex/config.toml`, `hooks.json`, `AGENTS.md`(`AGENTS.override.md` 우선) | 같은 항목의 Codex 쪽 값. `enabled = false` 인 MCP·스킬·훅·플러그인은 뺀다 |
 | `~/.codex/skills`(`.system` 포함), `~/.agents/skills` | Codex 스킬 이름. 시스템 스킬은 쓴 적이 있을 때만 |

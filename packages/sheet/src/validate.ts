@@ -55,6 +55,22 @@ function checkList(source: Rec, key: string, fields: Readonly<Record<string, Che
   list.forEach((item, i) => checkFields(item, fields, `${path}.${key}[${i}]`, errors));
 }
 
+const isStringList: Check = (v) => Array.isArray(v) && v.every(isString);
+const REFS_FIELDS: Readonly<Record<string, Check>> = { skills: isStringList, agents: isStringList, mcp: isStringList };
+
+/** lines, files and refs are optional (added after schema v1 shipped). */
+function checkSkillDetail(source: Rec, path: string, errors: string[]): void {
+  if (!Array.isArray(source.skills)) return;
+  source.skills.forEach((skill, i) => {
+    if (!isRecord(skill)) return;
+    const at = `${path}.skills[${i}]`;
+    for (const key of ['lines', 'files']) {
+      if (skill[key] !== undefined && !isCount(skill[key])) errors.push(`${at}.${key} 값이 올바르지 않습니다`);
+    }
+    if (skill.refs !== undefined) checkFields(skill.refs, REFS_FIELDS, `${at}.refs`, errors);
+  });
+}
+
 function checkSource(value: unknown, path: string, kind: Kind, errors: string[]): void {
   if (value === null) return;
   if (!isRecord(value)) {
@@ -63,6 +79,7 @@ function checkSource(value: unknown, path: string, kind: Kind, errors: string[])
   }
   checkList(value, 'mcpServers', MCP_FIELDS, path, errors);
   checkList(value, 'skills', SKILL_FIELDS, path, errors);
+  checkSkillDetail(value, path, errors);
   // Pi has no hooks and no agents.
   if (kind !== 'pi') checkList(value, 'hooks', HOOK_FIELDS, path, errors);
   // codex.agents is optional: profiles written before Codex agents were collected do not have it.

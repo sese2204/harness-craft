@@ -36,10 +36,11 @@ harness-craft share [--out <file>] [--name <이름>] [--hide <glob>]... [--descr
 | 숨긴 훅 | `label` 이나 `event` 가 맞으면 뺀다 |
 | 훅 `matcher` | 늘 `null` 로 비운다. 시트가 쓰지 않고 `mcp__<서버>__*` 처럼 숨긴 이름이 들어 있을 수 있다 |
 | 숨긴 MCP 이름 | 에이전트 `mcpServers` 에서도 뺀다 |
+| 스킬 `refs` | 공유본 목록에 남은 스킬·에이전트·MCP 이름만 남긴다. 숨긴 이름, 숨긴 플러그인과 함께 빠진 스킬·에이전트는 빠지고, 셋 다 비면 `refs` 키를 뺀다 |
 | 숨긴 플러그인 | Claude Code·Codex·Pi(패키지·확장) 어느 쪽 플러그인이든 그 플러그인의 스킬·에이전트(`source: plugin:<이름>`)도 함께 뺀다. Codex 플러그인 훅은 출처 표시가 없어 함께 빠지지 않는다(훅 라벨로 따로 숨긴다) |
 | 설명 (`--descriptions` 없음) | 스킬·에이전트·명령 `description` 을 `''` 로, MCP 의 `package`·`host`·`command` 를 생략 |
 | `warnings` | 늘 비운다. 시트가 쓰지 않고 파일·항목 이름이 들어 있다 |
-| 그 밖 | 사용 횟수, 모델, 사용 기록 집계, `activity`(활동일 합계), 가림 처리 개수는 그대로 |
+| 그 밖 | 사용 횟수, 모델, 사용 기록 집계, `activity`(활동일 합계), 가림 처리 개수, 스킬 `lines`·`files`·`lastUsedAt` 은 그대로. 스킬 본문과 저장소 경로는 원래 프로필에도 없다 |
 
 Claude Code·Codex·Pi 세 소스에 똑같이 적용한다. `pi` 키가 없는 예전 프로필은 키 없이 그대로 둔다. 입력 프로필은 바꾸지 않는다.
 

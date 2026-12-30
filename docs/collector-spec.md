@@ -108,9 +108,12 @@ type McpServer = {
 type Skill = {
   name: string;                        // frontmatter name ?? 폴더 이름. 플러그인이면 '<plugin>:<name>' (Pi 패키지 스킬은 맨 이름)
   description: string;                 // 가림 처리 후 280자 자르기
-  source: 'user' | 'builtin' | `plugin:${string}`; // builtin = Codex 시스템 스킬, 쓴 적 있을 때만
+  source: 'user' | 'builtin' | 'project' | `plugin:${string}`; // builtin = Codex 시스템 스킬, project = Claude Code 저장소 스킬. 둘 다 쓴 적 있을 때만
   uses: number;                        // 아래 「사용 횟수」
   lastUsedAt: string | null;           // ISO
+  lines?: number;                      // SKILL.md 줄 수. 아래 「스킬 구성·부르는 것」. 예전 파일에는 없을 수 있음
+  files?: number;                      // 스킬 폴더의 파일 수(최대 500). 낱개 .md 스킬(Pi)은 없음. 예전 파일에는 없을 수 있음
+  refs?: { skills: string[]; agents: string[]; mcp: string[] };   // SKILL.md 가 이름을 부르는 항목. 하나도 없으면 키 없음
 };
 
 type Agent = {
@@ -204,6 +207,8 @@ type Activity = {                      // 모든 도구를 합친 활동일. 날
   - `name === 'Agent' || name === 'Task'` → `input.subagent_type` 이름별 집계
   - 그 외 → `builtinTools[name]`
 - `type === 'user'` 이고 `message.content` 가 문자열이며 `<command-name>/x</command-name>` 이 있으면 `x` 를 슬래시 호출로 센다.
+- parse 한 줄의 최상위 `cwd`(절대 경로 문자열일 때만)를 모으고, Skill 호출·슬래시 호출마다 그 이름을 부른 `cwd` 를 이름별로 남긴다.
+  아래 「저장소 스킬」을 찾는 데만 쓰고 **메모리에만 두며 파일에 쓰지 않는다.** 이미 parse 하는 줄에서만 읽으므로 스캔 비용은 거의 그대로다.
 - 모델별 사용 수(`usage.models`): `"type":"assistant"` 가 든 줄의 `message.model` 을 `message.id` 고유 개수로 센다(API 메시지 하나가
   내용 블록마다 한 줄씩 여러 줄로 나뉘어 같은 id 를 갖는다). 서브에이전트 기록(`<session>/subagents/*.jsonl`)도 센다. `<synthetic>` 은 뺀다.
   줄 전체를 훑지 않으려고, 줄 앞 1KB 안의 첫 `"message":{` 바로 뒤가 `"model":"` 인 줄만 JSON.parse 없이 읽는다(assistant 레코드는 이렇게
@@ -233,6 +238,40 @@ type Activity = {                      // 모든 도구를 합친 활동일. 날
 | 에이전트 | `'<plugin>:<name>'`, `'<name>'` | 두 키의 `subagent_type` 집계를 더함 |
 
 같은 `<name>` 의 사용자 스킬·에이전트가 있으면 맨 이름 `'<name>'` 은 사용자 항목 몫이다. 플러그인 항목은 `'<plugin>:<name>'` 만 센다.
+
+### 저장소 스킬 (`source: 'project'`)
+
+저장소 안의 `<repo>/.claude/skills/<name>/SKILL.md` 는 `~/.claude/skills` 에 없어서 따로 찾는다. **쓴 것만** 넣는다(`uses ≥ 1`).
+
+1. 후보 이름: 대화 기록의 Skill 호출·슬래시 호출 이름과 `~/.claude.json` `skillUsage` 키 중, 사용자·플러그인 스킬의 찾는 키(위 표)에
+   걸리지 않고 위 사용 횟수가 1 이상인 것. 그래서 사용자 스킬과 이름이 같으면 사용자 스킬이 가져간다.
+2. 그 이름을 부른 `cwd` 들에서 위로 올라가며 `<dir>/.claude/skills/<name>/SKILL.md` 를 찾는다. 홈 디렉터리 직전에서 멈춘다(홈의
+   `~/.claude/skills` 는 사용자 스킬이다). 홈 밖의 `cwd` 는 루트 직전까지 올라간다.
+3. 못 찾으면(지운 워크트리 등) 대화 기록의 다른 모든 `cwd` 와 `~/.claude.json` `projects` 키에서 같은 방식으로 찾는다. `--no-usage` 면
+   `cwd` 가 없으므로 `skillUsage` 이름을 `projects` 키에서만 찾는다.
+4. 처음 찾은 것 하나를 쓰고 이름으로 중복을 없앤다. 폴더마다 `.claude/skills` 목록을 한 번만 읽고, 이름은 그 목록과 맞을 때만 쓴다
+   (대화 기록의 이름으로 경로를 만들지 않는다). 없는 폴더는 조용히 건너뛴다.
+
+이름은 frontmatter `name` ?? 폴더 이름, `uses`·`lastUsedAt` 은 부른 이름 하나로 위와 같이 센다. 설명은 다른 스킬처럼 가림 처리를 거친다.
+**경로(`cwd`, 저장소 위치)는 어디에도 내보내지 않는다.** `/clear`·`/mcp` 같은 내장 명령은 파일이 없어 저절로 빠진다.
+Codex·Pi 의 저장소 스킬(`<repo>/.agents/skills`, 프로젝트 `.pi/`)은 아직 모으지 않는다.
+
+### 스킬 구성·부르는 것 (`lines`, `files`, `refs`)
+
+스킬 본문은 사내 정보가 들어 있을 수 있어 **내보내지 않는다.** 대신 본문을 한 번 읽고 아래 숫자·이름만 남긴 뒤 버린다.
+
+- `lines`: SKILL.md 줄 수(끝 줄바꿈은 줄을 더하지 않음). Claude Code·Codex·Pi 모두.
+- `files`: SKILL.md 가 든 폴더 아래 일반 파일 수. `.` 으로 시작하는 파일·폴더는 건너뛰고, 심볼릭 링크 파일은 세되 심볼릭 링크 폴더에는
+  들어가지 않는다(고리 방지). 4단계 깊이, 500개에서 멈춘다(그 이상이면 500). Pi 의 낱개 `.md` 스킬은 제 폴더가 없어 `files` 가 없다.
+- `refs`: 본문이 이름을 부르는 항목. **그 도구가 이미 모은 목록에 있는 이름만** 쓴다.
+  - `skills`: 같은 도구의 다른 스킬(저장소 스킬 포함, 자기 자신 제외). 플러그인 스킬은 `<plugin>:<name>` 이나 맨 `<name>` 으로 맞는다
+    (맨 이름이 다른 스킬 이름이면 그쪽).
+  - `agents`: 정의된 에이전트(사용자·플러그인). 기본 에이전트(`claude`, `Plan` …)는 흔한 낱말이라 뺀다. Pi 는 에이전트가 없다.
+  - `mcp`: 설정된 MCP 서버 이름. `mcp__<server>__` 꼴도 센다.
+  - 맞추는 법: 앞뒤 글자가 `[A-Za-z0-9_-]` 가 아닌 온전한 토큰일 때만(대소문자 구분). 스킬·에이전트 이름이 소문자 한 낱말(`why`,
+    `understand`)이면 글 속 낱말과 구별되지 않아 `/why` 나 `` `why` `` 처럼 쓴 경우만 센다. MCP 이름은 그대로 센다.
+  - 이름은 내보내는 이름(가림 처리를 거친 것) 그대로, 정렬·중복 제거. 셋 다 비면 `refs` 키를 넣지 않는다.
+  - 최종 목록이 있어야 하므로 스킬·에이전트·MCP 를 다 모은 뒤 마지막에 붙인다(Claude Code·Codex·Pi 각각 자기 목록으로).
 
 ### MCP host 허용 목록
 
@@ -272,7 +311,8 @@ hostname 은 소문자로 바꾸고 끝의 `.` 을 뗀 뒤 비교한다. 목록�
 ### Codex 스킬
 
 - 읽는 곳(앞에 있을수록 우선): `~/.codex/skills/*/SKILL.md`, `~/.agents/skills/*/SKILL.md`, 켜진 플러그인의 스킬 폴더,
-  `~/.codex/skills/.system/*/SKILL.md`(Codex 에 들어 있는 시스템 스킬). 저장소 안의 `.agents/skills` 는 읽지 않는다.
+  `~/.codex/skills/.system/*/SKILL.md`(Codex 에 들어 있는 시스템 스킬). 저장소 안의 `.agents/skills` 는 아직 읽지 않는다.
+- `lines`·`files`·`refs` 는 Claude Code 와 같다(위 「스킬 구성·부르는 것」). `refs` 는 Codex 스킬·에이전트·MCP 목록으로 맞춘다.
 - 이름이 같으면 앞의 것 하나만 남긴다. 플러그인 스킬 이름은 `'<plugin>:<name>'`, `source: 'plugin:<plugin>'`.
 - 시스템 스킬은 `source: 'builtin'` 이고 한 번 이상 쓰였을 때만 넣는다. `[skills.bundled] enabled = false` 면 읽지 않는다.
 - `[[skills.config]]` 항목(`name` 또는 `path` = SKILL.md 절대 경로, `enabled`) 중 맞는 마지막 항목이 `enabled = false` 면 뺀다.
@@ -349,6 +389,7 @@ hostname 은 소문자로 바꾸고 끝의 `.` 을 뗀 뒤 비교한다. 목록�
   `~/.agents/skills` 에서는 루트가 아닌 곳에서만 스킬이다. `.gitignore` 류 무시 규칙은 적용하지 않는다.
 - `description` 이 없으면 Pi 가 싣지 않으므로 뺀다. 이름은 frontmatter `name`, 없으면 파일이 든 폴더 이름. 같은 파일(심볼릭 링크를 따라간
   실제 경로)은 한 번만, 같은 이름은 앞의 것만 남긴다.
+- `lines`·`files`·`refs` 는 Claude Code 와 같다. `refs.agents` 는 늘 비고(Pi 는 에이전트가 없다), 낱개 `.md` 스킬은 `files` 가 없다.
 - **패키지 스킬도 이름에 `<plugin>:` 을 붙이지 않는다.** Pi 는 패키지 스킬도 맨 이름(`/skill:<name>`)으로 부른다. `source` 는 `plugin:<패키지>`.
 - `settings.json` `skills[]` 의 `-경로` 는 그 스킬(파일, 또는 SKILL.md 가 든 폴더)을 뺀다. `!glob` 과 `+경로` 는 적용하지 않는다.
 - `uses`: 스킬 하나당 **턴 하나에 1회**. 턴은 user 메시지 하나부터 다음 user 메시지 전까지다(포크 사본은 같은 user 엔트리라 같은 턴).
